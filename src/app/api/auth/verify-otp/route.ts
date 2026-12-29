@@ -5,7 +5,7 @@ import {
   normalizeEthiopianPhone,
   SESSION_COOKIE_NAME,
 } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 const WELCOME_BONUS_POINTS = 1000;
 const MAX_OTP_ATTEMPTS = 5;
@@ -28,23 +28,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Enter the 6-digit OTP code." }, { status: 400 });
     }
 
-    const db = getDb();
+    const supabase = getSupabaseAdmin();
     const now = new Date();
     const nowIso = now.toISOString();
 
-    const otpRow = db
-      .prepare(
-        `
-        SELECT id, code, attempts, expires_at
-        FROM otp_codes
-        WHERE phone = ? AND consumed = 0
-        ORDER BY created_at DESC
-        LIMIT 1
-      `
-      )
-      .get(phone) as
-      | { id: string; code: string; attempts: number; expires_at: string }
-      | undefined;
+    const { data: otpRow } = await supabase
+      .from("otp_codes")
+      .select("id, code, attempts, expires_at")
+      .eq("phone", phone)
+      .eq("consumed", 0)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     if (!otpRow) {
       return NextResponse.json(
@@ -54,7 +49,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (otpRow.expires_at <= nowIso) {
-      db.prepare("UPDATE otp_codes SET consumed = 1 WHERE id = ?").run(otpRow.id);
+      await supabase.from("otp_codes").update({ consumed: 1 }).eq("id", otpRow.id);
       return NextResponse.json(
         { error: "Verification code expired. Request a new one." },
         { status: 401 }
@@ -62,7 +57,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (otpRow.attempts >= MAX_OTP_ATTEMPTS) {
-      db.prepare("UPDATE otp_codes SET consumed = 1 WHERE id = ?").run(otpRow.id);
+      await supabase.from("otp_codes").update({ consumed: 1 }).eq("id", otpRow.id);
       return NextResponse.json(
         { error: "Too many incorrect attempts. Request a new verification code." },
         { status: 429 }
@@ -71,7 +66,10 @@ export async function POST(req: NextRequest) {
 
     if (otpRow.code !== hashOtp(code)) {
       const nextAttempts = otpRow.attempts + 1;
-      db.prepare("UPDATE otp_codes SET attempts = ? WHERE id = ?").run(nextAttempts, otpRow.id);
+      await supabase
+        .from("otp_codes")
+        .update({ attempts: nextAttempts })
+        .eq("id", otpRow.id);
       const remaining = MAX_OTP_ATTEMPTS - nextAttempts;
       return NextResponse.json(
         {
@@ -84,80 +82,76 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    db.exec("BEGIN IMMEDIATE");
-    let user: {
-      id: string;
-      phone: string;
-      display_name: string;
-      role: string;
-      points_balance: number;
-      created_at: string;
-    };
+    await supabase.from("otp_codes").update({ consumed: 1 }).eq("id", otpRow.id);
 
-    try {
-      db.prepare("UPDATE otp_codes SET consumed = 1 WHERE id = ?").run(otpRow.id);
+    const { data: existing } = await supabase
+      .from("users")
+      .select("id, phone, display_name, role, points_balance, created_at")
+      .eq("phone", phone)
+      .maybeSingle();
 
-      const existing = db
-        .prepare("SELECT id, phone, display_name, role, points_balance, created_at FROM users WHERE phone = ?")
-        .get(phone) as typeof user | undefined;
+    let user = existing;
 
-      if (existing) {
-        user = existing;
-      } else {
-        const userId = generateId("usr");
-        const fallbackName = `Trader ${phone.slice(-4)}`;
-        const displayName = displayNameInput.length >= 2 ? displayNameInput.slice(0, 32) : fallbackName;
-        const userCount = db.prepare("SELECT COUNT(*) as count FROM users").get() as { count: number };
-        const role = userCount.count === 0 ? "admin" : "user";
+    if (!user) {
+      const userId = generateId("usr");
+      const fallbackName = `Trader ${phone.slice(-4)}`;
+      const displayName =
+        displayNameInput.length >= 2 ? displayNameInput.slice(0, 32) : fallbackName;
 
-        db.prepare(
-          `
-          INSERT INTO users (id, phone, display_name, role, points_balance, created_at)
-          VALUES (?, ?, ?, ?, ?, ?)
-        `
-        ).run(userId, phone, displayName, role, WELCOME_BONUS_POINTS, nowIso);
+      const { count } = await supabase
+        .from("users")
+        .select("id", { count: "exact", head: true });
+      const role = (count ?? 0) === 0 ? "admin" : "user";
 
-        db.prepare(
-          `
-          INSERT INTO wallet_transactions (id, user_id, type, amount, balance_after, reference_id, note, created_at)
-          VALUES (?, ?, 'WELCOME_BONUS', ?, ?, NULL, 'New account welcome bonus', ?)
-        `
-        ).run(generateId("wtx"), userId, WELCOME_BONUS_POINTS, WELCOME_BONUS_POINTS, nowIso);
-
-        user = {
+      const { data: insertedUser, error: userErr } = await supabase
+        .from("users")
+        .insert({
           id: userId,
           phone,
           display_name: displayName,
           role,
           points_balance: WELCOME_BONUS_POINTS,
           created_at: nowIso,
-        };
+        })
+        .select("id, phone, display_name, role, points_balance, created_at")
+        .single();
+
+      if (userErr || !insertedUser) {
+        throw new Error(userErr?.message || "Failed to create user");
       }
 
-      const token = crypto.randomBytes(32).toString("hex");
-      const sessionExpires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-      db.prepare(
-        `
-        INSERT INTO sessions (token, user_id, expires_at, created_at)
-        VALUES (?, ?, ?, ?)
-      `
-      ).run(token, user.id, sessionExpires, nowIso);
-
-      db.exec("COMMIT");
-
-      const res = NextResponse.json({ ok: true, user });
-      res.cookies.set(SESSION_COOKIE_NAME, token, {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        maxAge: 7 * 24 * 60 * 60,
+      await supabase.from("wallet_transactions").insert({
+        id: generateId("wtx"),
+        user_id: userId,
+        type: "WELCOME_BONUS",
+        amount: WELCOME_BONUS_POINTS,
+        balance_after: WELCOME_BONUS_POINTS,
+        reference_id: null,
+        note: "New account welcome bonus",
+        created_at: nowIso,
       });
-      return res;
-    } catch (txErr) {
-      db.exec("ROLLBACK");
-      throw txErr;
+
+      user = insertedUser;
     }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const sessionExpires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+    await supabase.from("sessions").insert({
+      token,
+      user_id: user.id,
+      expires_at: sessionExpires,
+      created_at: nowIso,
+    });
+
+    const res = NextResponse.json({ ok: true, user });
+    res.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 7 * 24 * 60 * 60,
+    });
+    return res;
   } catch (err) {
     console.error("verify-otp error:", err);
     return NextResponse.json({ error: "Failed to verify OTP" }, { status: 500 });

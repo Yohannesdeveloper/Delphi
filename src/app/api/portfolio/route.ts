@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getProbabilities, round2 } from "@/lib/amm";
 import { getSessionUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export async function GET() {
   try {
@@ -10,82 +10,91 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const db = getDb();
+    const supabase = getSupabaseAdmin();
 
-    const rawPositions = db
-      .prepare(
-        `
-        SELECT p.*, m.title as market_title, m.category as market_category,
-               m.status as market_status, m.outcome as market_outcome,
-               m.yes_pool, m.no_pool, m.closes_at
-        FROM positions p
-        JOIN markets m ON m.id = p.market_id
-        WHERE p.user_id = ? AND (p.shares > 0 OR p.settled = 1)
-        ORDER BY p.settled ASC, p.updated_at DESC
-      `
+    const { data: rawPositions, error: posErr } = await supabase
+      .from("positions")
+      .select(
+        "*, markets(title, category, status, outcome, yes_pool, no_pool, closes_at)"
       )
-      .all(user.id) as Array<{
-      id: string;
-      market_id: string;
-      side: "YES" | "NO";
-      shares: number;
-      avg_cost: number;
-      total_cost: number;
-      settled: number;
-      payout: number;
-      updated_at: string;
-      market_title: string;
-      market_category: string;
-      market_status: string;
-      market_outcome: string | null;
-      yes_pool: number;
-      no_pool: number;
-      closes_at: string;
-    }>;
+      .eq("user_id", user.id)
+      .or("shares.gt.0,settled.eq.1")
+      .order("settled", { ascending: true })
+      .order("updated_at", { ascending: false });
+
+    if (posErr) throw posErr;
 
     let openPositionsValue = 0;
-    const positions = rawPositions.map((p) => {
+    const positions = (rawPositions ?? []).map((p: Record<string, unknown>) => {
+      const m = p.markets as {
+        title: string;
+        category: string;
+        status: string;
+        outcome: string | null;
+        yes_pool: number;
+        no_pool: number;
+        closes_at: string;
+      };
       const { yesProb, noProb } = getProbabilities({
-        yesPool: p.yes_pool,
-        noPool: p.no_pool,
+        yesPool: m.yes_pool,
+        noPool: m.no_pool,
       });
-      const currentPrice = p.side === "YES" ? yesProb : noProb;
-      const currentValue = p.settled ? p.payout : round2(p.shares * currentPrice);
-      const unrealizedPnl = round2(currentValue - p.total_cost);
-      if (!p.settled) {
+      const side = p.side as "YES" | "NO";
+      const shares = Number(p.shares);
+      const settled = Number(p.settled);
+      const payout = Number(p.payout);
+      const totalCost = Number(p.total_cost);
+
+      const currentPrice = side === "YES" ? yesProb : noProb;
+      const currentValue = settled ? payout : round2(shares * currentPrice);
+      const unrealizedPnl = round2(currentValue - totalCost);
+      if (!settled) {
         openPositionsValue = round2(openPositionsValue + currentValue);
       }
       return {
-        ...p,
+        id: p.id,
+        market_id: p.market_id,
+        side,
+        shares,
+        avg_cost: Number(p.avg_cost),
+        total_cost: totalCost,
+        settled,
+        payout,
+        updated_at: p.updated_at,
+        market_title: m.title,
+        market_category: m.category,
+        market_status: m.status,
+        market_outcome: m.outcome,
+        yes_pool: m.yes_pool,
+        no_pool: m.no_pool,
+        closes_at: m.closes_at,
         currentPrice,
         currentValue,
         unrealizedPnl,
       };
     });
 
-    const trades = db
-      .prepare(
-        `
-        SELECT t.*, m.title as market_title
-        FROM trades t
-        JOIN markets m ON m.id = t.market_id
-        WHERE t.user_id = ?
-        ORDER BY t.created_at DESC
-        LIMIT 40
-      `
-      )
-      .all(user.id);
+    const { data: rawTrades } = await supabase
+      .from("trades")
+      .select("*, markets(title)")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(40);
 
-    const walletTransactions = db
-      .prepare(
-        `
-        SELECT * FROM wallet_transactions
-        WHERE user_id = ?
-        ORDER BY created_at DESC
-        LIMIT 40
-      `
-      )
-      .all(user.id);
+    const trades = (rawTrades ?? []).map((t: Record<string, unknown>) => {
+      const m = t.markets as { title?: string } | null;
+      return {
+        ...t,
+        market_title: m?.title ?? "",
+      };
+    });
+
+    const { data: walletTransactions } = await supabase
+      .from("wallet_transactions")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(40);
 
     return NextResponse.json({
       user,
@@ -97,7 +106,7 @@ export async function GET() {
       },
       positions,
       trades,
-      walletTransactions,
+      walletTransactions: walletTransactions ?? [],
     });
   } catch (err) {
     console.error("GET /api/portfolio error:", err);

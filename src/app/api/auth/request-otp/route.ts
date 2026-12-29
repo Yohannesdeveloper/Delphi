@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { generateId, generateOtpCode, normalizeEthiopianPhone } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendSmsOtp } from "@/lib/sms";
 import {
   getTelegramBotUsername,
@@ -29,30 +29,41 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const db = getDb();
+    const supabase = getSupabaseAdmin();
     const now = new Date();
     const nowIso = now.toISOString();
 
-    const existingUser = db
-      .prepare("SELECT id FROM users WHERE phone = ?")
-      .get(phone) as { id: string } | undefined;
+    const { data: existingUser } = await supabase
+      .from("users")
+      .select("id")
+      .eq("phone", phone)
+      .maybeSingle();
 
     // 1. Prefer free Telegram Bot OTP when configured
     if (isTelegramConfigured()) {
-      const link = db
-        .prepare("SELECT chat_id FROM telegram_links WHERE phone = ?")
-        .get(phone) as { chat_id: string } | undefined;
+      const { data: link } = await supabase
+        .from("telegram_links")
+        .select("chat_id")
+        .eq("phone", phone)
+        .maybeSingle();
 
       if (!link) {
         const token = crypto.randomBytes(12).toString("hex");
         const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
-        db.prepare("UPDATE telegram_link_requests SET consumed = 1 WHERE phone = ? AND consumed = 0").run(phone);
-        db.prepare(
-          `
-          INSERT INTO telegram_link_requests (token, phone, expires_at, consumed, created_at)
-          VALUES (?, ?, ?, 0, ?)
-        `
-        ).run(token, phone, expiresAt, nowIso);
+
+        await supabase
+          .from("telegram_link_requests")
+          .update({ consumed: 1 })
+          .eq("phone", phone)
+          .eq("consumed", 0);
+
+        await supabase.from("telegram_link_requests").insert({
+          token,
+          phone,
+          expires_at: expiresAt,
+          consumed: 0,
+          created_at: nowIso,
+        });
 
         const botUsername = getTelegramBotUsername()!;
         return NextResponse.json({
@@ -65,12 +76,13 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // Rate limit: 1 OTP per 30s per phone
-      const recent = db
-        .prepare(
-          "SELECT created_at FROM otp_codes WHERE phone = ? ORDER BY created_at DESC LIMIT 1"
-        )
-        .get(phone) as { created_at: string } | undefined;
+      const { data: recent } = await supabase
+        .from("otp_codes")
+        .select("created_at")
+        .eq("phone", phone)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (recent) {
         const elapsedSec = (now.getTime() - new Date(recent.created_at).getTime()) / 1000;
@@ -89,13 +101,21 @@ export async function POST(req: NextRequest) {
 
       await sendTelegramOtp(link.chat_id, code);
 
-      db.prepare("UPDATE otp_codes SET consumed = 1 WHERE phone = ? AND consumed = 0").run(phone);
-      db.prepare(
-        `
-        INSERT INTO otp_codes (id, phone, code, attempts, expires_at, consumed, created_at)
-        VALUES (?, ?, ?, 0, ?, 0, ?)
-      `
-      ).run(generateId("otp"), phone, hashOtp(code), expiresAt, nowIso);
+      await supabase
+        .from("otp_codes")
+        .update({ consumed: 1 })
+        .eq("phone", phone)
+        .eq("consumed", 0);
+
+      await supabase.from("otp_codes").insert({
+        id: generateId("otp"),
+        phone,
+        code: hashOtp(code),
+        attempts: 0,
+        expires_at: expiresAt,
+        consumed: 0,
+        created_at: nowIso,
+      });
 
       return NextResponse.json({
         ok: true,
@@ -106,12 +126,14 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 2. Fallback to SMS provider (AfroMessage / Twilio)
-    const recent = db
-      .prepare(
-        "SELECT created_at FROM otp_codes WHERE phone = ? ORDER BY created_at DESC LIMIT 1"
-      )
-      .get(phone) as { created_at: string } | undefined;
+    // 2. Fallback to SMS provider
+    const { data: recent } = await supabase
+      .from("otp_codes")
+      .select("created_at")
+      .eq("phone", phone)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     if (recent) {
       const elapsedSec = (now.getTime() - new Date(recent.created_at).getTime()) / 1000;
@@ -148,13 +170,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    db.prepare("UPDATE otp_codes SET consumed = 1 WHERE phone = ? AND consumed = 0").run(phone);
-    db.prepare(
-      `
-      INSERT INTO otp_codes (id, phone, code, attempts, expires_at, consumed, created_at)
-      VALUES (?, ?, ?, 0, ?, 0, ?)
-    `
-    ).run(generateId("otp"), phone, hashOtp(code), expiresAt, nowIso);
+    await supabase
+      .from("otp_codes")
+      .update({ consumed: 1 })
+      .eq("phone", phone)
+      .eq("consumed", 0);
+
+    await supabase.from("otp_codes").insert({
+      id: generateId("otp"),
+      phone,
+      code: hashOtp(code),
+      attempts: 0,
+      expires_at: expiresAt,
+      consumed: 0,
+      created_at: nowIso,
+    });
 
     return NextResponse.json({
       ok: true,
@@ -165,6 +195,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     console.error("request-otp error:", err);
-    return NextResponse.json({ error: "Failed to send OTP" }, { status: 500 });
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to send OTP" },
+      { status: 500 }
+    );
   }
 }

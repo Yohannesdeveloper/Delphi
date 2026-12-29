@@ -299,6 +299,30 @@ function AuthModal({
 
               <button
                 type="button"
+                onClick={async () => {
+                  const res = await fetch(
+                    `/api/auth/telegram-status?phone=${encodeURIComponent(normalizedPhone)}`,
+                    { cache: "no-store" }
+                  );
+                  if (res.ok) {
+                    const data = await res.json();
+                    if (data.linked) {
+                      setIsNewUser(Boolean(data.isNewUser));
+                      setChannel("telegram");
+                      setCooldown(30);
+                      setStep("otp");
+                    } else {
+                      setError("Not linked yet. Make sure you tapped Start in Telegram.");
+                    }
+                  }
+                }}
+                className="skeuo-btn-neutral w-full rounded-xl py-2 text-xs font-semibold"
+              >
+                I&apos;ve tapped Start — Check now
+              </button>
+
+              <button
+                type="button"
                 onClick={() => {
                   setStep("phone");
                   setError(null);

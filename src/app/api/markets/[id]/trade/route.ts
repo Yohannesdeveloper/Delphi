@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { quoteBuy, quoteSell, round2, round4 } from "@/lib/amm";
+import { round2, round4 } from "@/lib/amm";
 import { generateId, getSessionUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
-import { serializeMarket } from "../../route";
+import { getSupabaseAdmin } from "@/lib/supabase";
+import { MarketRow, serializeMarket } from "../../route";
 
 export async function POST(
   req: NextRequest,
@@ -30,232 +30,75 @@ export async function POST(
       return NextResponse.json({ error: "Amount must be greater than 0." }, { status: 400 });
     }
 
-    const db = getDb();
-    const now = new Date().toISOString();
+    const supabase = getSupabaseAdmin();
 
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const market = db.prepare("SELECT * FROM markets WHERE id = ?").get(marketId) as
-        | (Parameters<typeof serializeMarket>[0] & { closes_at: string })
-        | undefined;
+    if (action === "BUY") {
+      const pointsAmount = round2(amount);
+      const { data, error } = await supabase.rpc("delphi_execute_buy", {
+        p_user_id: user.id,
+        p_market_id: marketId,
+        p_side: side,
+        p_points_amount: pointsAmount,
+        p_trade_id: generateId("trd"),
+        p_pos_id: generateId("pos"),
+        p_wtx_id: generateId("wtx"),
+        p_mph_id: generateId("mph"),
+      });
 
-      if (!market) {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "Market not found." }, { status: 404 });
-      }
-      if (market.status !== "OPEN") {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "This market is no longer open for trading." }, { status: 400 });
-      }
-      if (market.closes_at <= now) {
-        db.exec("ROLLBACK");
-        return NextResponse.json({ error: "This market has passed its closing time." }, { status: 400 });
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 400 });
       }
 
-      const freshUser = db
-        .prepare("SELECT id, points_balance FROM users WHERE id = ?")
-        .get(user.id) as { id: string; points_balance: number };
+      const { data: updatedMarket } = await supabase
+        .from("markets")
+        .select("*")
+        .eq("id", marketId)
+        .single();
 
-      if (action === "BUY") {
-        const pointsAmount = round2(amount);
-        if (pointsAmount < 5) {
-          db.exec("ROLLBACK");
-          return NextResponse.json({ error: "Minimum trade is 5 points." }, { status: 400 });
-        }
-        if (freshUser.points_balance < pointsAmount) {
-          db.exec("ROLLBACK");
-          return NextResponse.json({ error: "Insufficient points balance." }, { status: 400 });
-        }
+      const result = data as { sharesAmount: number; avgPrice: number; newBalance: number };
+      return NextResponse.json({
+        ok: true,
+        action: "BUY",
+        side,
+        pointsAmount,
+        sharesAmount: result.sharesAmount,
+        avgPrice: result.avgPrice,
+        newBalance: result.newBalance,
+        market: serializeMarket(updatedMarket as MarketRow),
+      });
+    } else {
+      const sharesAmount = round4(amount);
+      const { data, error } = await supabase.rpc("delphi_execute_sell", {
+        p_user_id: user.id,
+        p_market_id: marketId,
+        p_side: side,
+        p_shares_amount: sharesAmount,
+        p_trade_id: generateId("trd"),
+        p_wtx_id: generateId("wtx"),
+        p_mph_id: generateId("mph"),
+      });
 
-        const quote = quoteBuy(
-          { yesPool: market.yes_pool, noPool: market.no_pool },
-          side,
-          pointsAmount
-        );
-
-        const existingTrader = db
-          .prepare("SELECT 1 FROM trades WHERE user_id = ? AND market_id = ? LIMIT 1")
-          .get(user.id, marketId);
-        const traderIncrement = existingTrader ? 0 : 1;
-
-        db.prepare(
-          `
-          UPDATE markets
-          SET yes_pool = ?, no_pool = ?, volume_points = volume_points + ?, traders_count = traders_count + ?
-          WHERE id = ?
-        `
-        ).run(quote.newYesPool, quote.newNoPool, pointsAmount, traderIncrement, marketId);
-
-        const existingPos = db
-          .prepare("SELECT id, shares, total_cost FROM positions WHERE user_id = ? AND market_id = ? AND side = ?")
-          .get(user.id, marketId, side) as
-          | { id: string; shares: number; total_cost: number }
-          | undefined;
-
-        if (existingPos) {
-          const newShares = round4(existingPos.shares + quote.sharesOut);
-          const newTotalCost = round2(existingPos.total_cost + pointsAmount);
-          const newAvgCost = round4(newTotalCost / newShares);
-          db.prepare(
-            "UPDATE positions SET shares = ?, avg_cost = ?, total_cost = ?, updated_at = ? WHERE id = ?"
-          ).run(newShares, newAvgCost, newTotalCost, now, existingPos.id);
-        } else {
-          db.prepare(
-            `
-            INSERT INTO positions (id, user_id, market_id, side, shares, avg_cost, total_cost, settled, payout, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
-          `
-          ).run(
-            generateId("pos"),
-            user.id,
-            marketId,
-            side,
-            quote.sharesOut,
-            quote.avgPrice,
-            pointsAmount,
-            now
-          );
-        }
-
-        const tradeId = generateId("trd");
-        db.prepare(
-          `
-          INSERT INTO trades (id, user_id, market_id, side, action, points_amount, shares_amount, price_per_share, created_at)
-          VALUES (?, ?, ?, ?, 'BUY', ?, ?, ?, ?)
-        `
-        ).run(tradeId, user.id, marketId, side, pointsAmount, quote.sharesOut, quote.avgPrice, now);
-
-        const newBalance = round2(freshUser.points_balance - pointsAmount);
-        db.prepare("UPDATE users SET points_balance = ? WHERE id = ?").run(newBalance, user.id);
-
-        db.prepare(
-          `
-          INSERT INTO wallet_transactions (id, user_id, type, amount, balance_after, reference_id, note, created_at)
-          VALUES (?, ?, 'TRADE_BUY', ?, ?, ?, ?, ?)
-        `
-        ).run(
-          generateId("wtx"),
-          user.id,
-          -pointsAmount,
-          newBalance,
-          tradeId,
-          `Bought ${quote.sharesOut.toFixed(2)} ${side} shares`,
-          now
-        );
-
-        db.prepare(
-          `
-          INSERT INTO market_price_history (id, market_id, yes_prob, created_at)
-          VALUES (?, ?, ?, ?)
-        `
-        ).run(generateId("mph"), marketId, quote.newYesProb, now);
-
-        db.exec("COMMIT");
-
-        const updatedMarket = db.prepare("SELECT * FROM markets WHERE id = ?").get(marketId) as Parameters<
-          typeof serializeMarket
-        >[0];
-
-        return NextResponse.json({
-          ok: true,
-          action: "BUY",
-          side,
-          pointsAmount,
-          sharesAmount: quote.sharesOut,
-          avgPrice: quote.avgPrice,
-          newBalance,
-          market: serializeMarket(updatedMarket),
-        });
-      } else {
-        // SELL shares
-        const sharesAmount = round4(amount);
-        const existingPos = db
-          .prepare("SELECT id, shares, total_cost FROM positions WHERE user_id = ? AND market_id = ? AND side = ?")
-          .get(user.id, marketId, side) as
-          | { id: string; shares: number; total_cost: number }
-          | undefined;
-
-        if (!existingPos || existingPos.shares < sharesAmount) {
-          db.exec("ROLLBACK");
-          return NextResponse.json({ error: "Insufficient shares to sell." }, { status: 400 });
-        }
-
-        const quote = quoteSell(
-          { yesPool: market.yes_pool, noPool: market.no_pool },
-          side,
-          sharesAmount
-        );
-
-        db.prepare(
-          `
-          UPDATE markets
-          SET yes_pool = ?, no_pool = ?, volume_points = volume_points + ?
-          WHERE id = ?
-        `
-        ).run(quote.newYesPool, quote.newNoPool, quote.pointsOut, marketId);
-
-        const remainingShares = round4(existingPos.shares - sharesAmount);
-        const costFraction = remainingShares / existingPos.shares;
-        const remainingCost = remainingShares > 0.0001 ? round2(existingPos.total_cost * costFraction) : 0;
-        const newAvgCost = remainingShares > 0.0001 ? round4(remainingCost / remainingShares) : 0;
-
-        db.prepare(
-          "UPDATE positions SET shares = ?, avg_cost = ?, total_cost = ?, updated_at = ? WHERE id = ?"
-        ).run(remainingShares > 0.0001 ? remainingShares : 0, newAvgCost, remainingCost, now, existingPos.id);
-
-        const tradeId = generateId("trd");
-        db.prepare(
-          `
-          INSERT INTO trades (id, user_id, market_id, side, action, points_amount, shares_amount, price_per_share, created_at)
-          VALUES (?, ?, ?, ?, 'SELL', ?, ?, ?, ?)
-        `
-        ).run(tradeId, user.id, marketId, side, quote.pointsOut, sharesAmount, quote.avgPrice, now);
-
-        const newBalance = round2(freshUser.points_balance + quote.pointsOut);
-        db.prepare("UPDATE users SET points_balance = ? WHERE id = ?").run(newBalance, user.id);
-
-        db.prepare(
-          `
-          INSERT INTO wallet_transactions (id, user_id, type, amount, balance_after, reference_id, note, created_at)
-          VALUES (?, ?, 'TRADE_SELL', ?, ?, ?, ?, ?)
-        `
-        ).run(
-          generateId("wtx"),
-          user.id,
-          quote.pointsOut,
-          newBalance,
-          tradeId,
-          `Sold ${sharesAmount.toFixed(2)} ${side} shares`,
-          now
-        );
-
-        db.prepare(
-          `
-          INSERT INTO market_price_history (id, market_id, yes_prob, created_at)
-          VALUES (?, ?, ?, ?)
-        `
-        ).run(generateId("mph"), marketId, quote.newYesProb, now);
-
-        db.exec("COMMIT");
-
-        const updatedMarket = db.prepare("SELECT * FROM markets WHERE id = ?").get(marketId) as Parameters<
-          typeof serializeMarket
-        >[0];
-
-        return NextResponse.json({
-          ok: true,
-          action: "SELL",
-          side,
-          pointsAmount: quote.pointsOut,
-          sharesAmount,
-          avgPrice: quote.avgPrice,
-          newBalance,
-          market: serializeMarket(updatedMarket),
-        });
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 400 });
       }
-    } catch (txErr) {
-      db.exec("ROLLBACK");
-      throw txErr;
+
+      const { data: updatedMarket } = await supabase
+        .from("markets")
+        .select("*")
+        .eq("id", marketId)
+        .single();
+
+      const result = data as { pointsAmount: number; avgPrice: number; newBalance: number };
+      return NextResponse.json({
+        ok: true,
+        action: "SELL",
+        side,
+        pointsAmount: result.pointsAmount,
+        sharesAmount,
+        avgPrice: result.avgPrice,
+        newBalance: result.newBalance,
+        market: serializeMarket(updatedMarket as MarketRow),
+      });
     }
   } catch (err) {
     console.error("POST /api/markets/[id]/trade error:", err);

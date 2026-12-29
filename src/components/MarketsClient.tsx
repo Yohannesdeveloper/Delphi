@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
+import { useAuth } from "./AuthProvider";
 import { Sparkline } from "./ProbabilityChart";
 import { MarketDTO, TradeModal } from "./TradeModal";
 
@@ -18,6 +19,7 @@ export function MarketsClient({
 }: {
   initialMarkets: EnrichedMarketDTO[];
 }) {
+  const { user } = useAuth();
   const [markets, setMarkets] = useState<EnrichedMarketDTO[]>(initialMarkets);
   const [category, setCategory] = useState("All");
   const [statusFilter, setStatusFilter] = useState<"OPEN" | "RESOLVED" | "ALL">("ALL");
@@ -85,6 +87,17 @@ export function MarketsClient({
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-5 space-y-5">
+      {user?.display_name && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+            Welcome, {user.display_name}
+          </h1>
+          <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+            Balance: {user.points_balance.toLocaleString(undefined, { maximumFractionDigits: 0 })} pts
+          </span>
+        </div>
+      )}
+
       {/* Featured Market */}
       {spotlight ? (
         <div className="skeuo-dark-console rounded-2xl text-white p-4 sm:p-5">

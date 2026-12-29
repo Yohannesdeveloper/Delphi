@@ -1,15 +1,15 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
 export async function POST() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
-  if (token) {
-    const db = getDb();
-    db.prepare("DELETE FROM sessions WHERE token = ?").run(token);
+  if (token && isSupabaseConfigured()) {
+    const supabase = getSupabaseAdmin();
+    await supabase.from("sessions").delete().eq("token", token);
   }
 
   const res = NextResponse.json({ ok: true });

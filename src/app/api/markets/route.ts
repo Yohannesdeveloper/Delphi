@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getProbabilities } from "@/lib/amm";
 import { generateId, getSessionUser } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 
-interface MarketRow {
+export interface MarketRow {
   id: string;
   slug: string;
   title: string;
@@ -39,45 +39,42 @@ export function serializeMarket(m: MarketRow) {
 
 export async function GET(req: NextRequest) {
   try {
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json({ markets: [] });
+    }
+
     const { searchParams } = new URL(req.url);
     const category = searchParams.get("category");
     const status = searchParams.get("status");
     const q = searchParams.get("q")?.trim();
 
-    const db = getDb();
-    const conditions: string[] = [];
-    const params: (string | number)[] = [];
+    const supabase = getSupabaseAdmin();
+    let query = supabase.from("markets").select("*");
 
     if (category && category !== "All") {
-      conditions.push("category = ?");
-      params.push(category);
+      query = query.eq("category", category);
     }
     if (status && status !== "ALL") {
-      conditions.push("status = ?");
-      params.push(status);
+      query = query.eq("status", status);
     }
     if (q) {
-      conditions.push("(title LIKE ? OR description LIKE ?)");
-      params.push(`%${q}%`, `%${q}%`);
+      query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
     }
 
-    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-    const rows = db
-      .prepare(
-        `
-        SELECT * FROM markets
-        ${whereClause}
-        ORDER BY
-          CASE status WHEN 'OPEN' THEN 0 WHEN 'CLOSED' THEN 1 ELSE 2 END,
-          featured DESC,
-          volume_points DESC,
-          created_at DESC
-      `
-      )
-      .all(...params) as unknown as MarketRow[];
+    const { data, error } = await query
+      .order("featured", { ascending: false })
+      .order("volume_points", { ascending: false })
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const statusOrder: Record<string, number> = { OPEN: 0, CLOSED: 1, RESOLVED: 2 };
+    const sorted = ((data ?? []) as MarketRow[]).sort(
+      (a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9)
+    );
 
     return NextResponse.json({
-      markets: rows.map(serializeMarket),
+      markets: sorted.map(serializeMarket),
     });
   } catch (err) {
     console.error("GET /api/markets error:", err);
@@ -116,7 +113,6 @@ export async function POST(req: NextRequest) {
     }
 
     const clampedYesPct = Math.min(90, Math.max(10, initialYesPercent));
-    // yesProb = noPool / (yesPool + noPool). Total pool = 2000.
     const noPool = Math.round((clampedYesPct / 100) * 2000);
     const yesPool = 2000 - noPool;
 
@@ -129,39 +125,42 @@ export async function POST(req: NextRequest) {
     const slug = `${slugBase}-${id.slice(-4)}`;
     const now = new Date().toISOString();
 
-    const db = getDb();
-    db.prepare(
-      `
-      INSERT INTO markets (
-        id, slug, title, description, category, resolution_source, closes_at,
-        status, outcome, yes_pool, no_pool, volume_points, traders_count, featured,
-        created_by, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', NULL, ?, ?, 0, 0, ?, ?, ?)
-    `
-    ).run(
-      id,
-      slug,
-      title,
-      description,
-      category,
-      resolutionSource,
-      closesDate.toISOString(),
-      yesPool,
-      noPool,
-      featured,
-      user.id,
-      now
-    );
+    const supabase = getSupabaseAdmin();
+    const { data: created, error } = await supabase
+      .from("markets")
+      .insert({
+        id,
+        slug,
+        title,
+        description,
+        category,
+        resolution_source: resolutionSource,
+        closes_at: closesDate.toISOString(),
+        status: "OPEN",
+        outcome: null,
+        yes_pool: yesPool,
+        no_pool: noPool,
+        volume_points: 0,
+        traders_count: 0,
+        featured,
+        created_by: user.id,
+        created_at: now,
+      })
+      .select("*")
+      .single();
 
-    const created = db.prepare("SELECT * FROM markets WHERE id = ?").get(id) as unknown as MarketRow;
-    const serialized = serializeMarket(created);
+    if (error || !created) {
+      throw new Error(error?.message || "Failed to create market");
+    }
 
-    db.prepare(
-      `
-      INSERT INTO market_price_history (id, market_id, yes_prob, created_at)
-      VALUES (?, ?, ?, ?)
-    `
-    ).run(generateId("mph"), id, serialized.yesProb, now);
+    const serialized = serializeMarket(created as MarketRow);
+
+    await supabase.from("market_price_history").insert({
+      id: generateId("mph"),
+      market_id: id,
+      yes_prob: serialized.yesProb,
+      created_at: now,
+    });
 
     return NextResponse.json({ ok: true, market: serialized }, { status: 201 });
   } catch (err) {

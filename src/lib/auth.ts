@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { getDb } from "./db";
+import { getSupabaseAdmin, isSupabaseConfigured } from "./supabase";
 
 export const SESSION_COOKIE_NAME = "delphi_session";
 
@@ -15,7 +15,6 @@ export interface AuthUser {
 
 /**
  * Normalizes Ethiopian phone numbers to E.164 format (+2519XXXXXXXX or +2517XXXXXXXX).
- * Accepts: +2519..., 2519..., 09..., 9..., +2517..., 07..., 7...
  */
 export function normalizeEthiopianPhone(input: string): string | null {
   const cleaned = input.replace(/[\s\-()]/g, "");
@@ -47,23 +46,29 @@ export function generateId(prefix: string): string {
 }
 
 export async function getSessionUser(): Promise<AuthUser | null> {
+  if (!isSupabaseConfigured()) return null;
+
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
 
-  const db = getDb();
+  const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
 
-  const row = db
-    .prepare(
-      `
-      SELECT u.id, u.phone, u.display_name, u.role, u.points_balance, u.created_at
-      FROM sessions s
-      JOIN users u ON u.id = s.user_id
-      WHERE s.token = ? AND s.expires_at > ?
-    `
-    )
-    .get(token, now) as AuthUser | undefined;
+  const { data: session } = await supabase
+    .from("sessions")
+    .select("user_id, expires_at")
+    .eq("token", token)
+    .gt("expires_at", now)
+    .maybeSingle();
 
-  return row ?? null;
+  if (!session?.user_id) return null;
+
+  const { data: user } = await supabase
+    .from("users")
+    .select("id, phone, display_name, role, points_balance, created_at")
+    .eq("id", session.user_id)
+    .maybeSingle();
+
+  return (user as AuthUser | null) ?? null;
 }

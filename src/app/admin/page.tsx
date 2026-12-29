@@ -144,7 +144,9 @@ export default function AdminPage() {
       {/* Compact Header & KPI Strip */}
       <div className="skeuo-card rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-lg font-bold text-slate-900">Admin Console</h1>
+          <h1 className="text-lg font-bold text-slate-900">
+            {user?.display_name ? `Welcome, ${user.display_name}` : "Admin Console"}
+          </h1>
           <p className="text-xs text-slate-500">Create markets, toggle status, and settle outcomes</p>
         </div>
 

@@ -1,4 +1,4 @@
-import { getDb } from "./db";
+import { getSupabaseAdmin } from "./supabase";
 
 function getBotConfig() {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -44,17 +44,20 @@ export async function sendTelegramOtp(chatId: string, code: string): Promise<voi
 }
 
 /**
- * Polls Telegram getUpdates so /start <token> works locally without a public webhook.
- * Links matching telegram_link_requests to telegram_links.
+ * Polls Telegram getUpdates so /start <token> works without a public webhook.
+ * Links matching telegram_link_requests to telegram_links in Supabase.
  */
 export async function syncTelegramUpdates(): Promise<void> {
   const { token } = getBotConfig();
   if (!token) return;
 
-  const db = getDb();
-  const offsetRow = db
-    .prepare("SELECT value FROM app_state WHERE key = 'telegram_update_offset'")
-    .get() as { value: string } | undefined;
+  const supabase = getSupabaseAdmin();
+  const { data: offsetRow } = await supabase
+    .from("app_state")
+    .select("value")
+    .eq("key", "telegram_update_offset")
+    .maybeSingle();
+
   const offset = offsetRow ? Number(offsetRow.value) : 0;
 
   const url = `https://api.telegram.org/bot${token}/getUpdates?timeout=0&limit=50${
@@ -80,45 +83,58 @@ export async function syncTelegramUpdates(): Promise<void> {
     const chatId = msg?.chat?.id ? String(msg.chat.id) : null;
     const username = msg?.from?.username ? String(msg.from.username) : null;
 
-    if (!chatId || !text.startsWith("/start ")) continue;
-    const linkToken = text.slice(7).trim();
-    if (!linkToken) continue;
-
-    const reqRow = db
-      .prepare(
-        `
-        SELECT token, phone, expires_at, consumed
-        FROM telegram_link_requests
-        WHERE token = ?
-      `
-      )
-      .get(linkToken) as
-      | { token: string; phone: string; expires_at: string; consumed: number }
-      | undefined;
-
-    if (!reqRow || reqRow.consumed === 1 || reqRow.expires_at <= nowIso) {
+    if (!chatId || !text.startsWith("/start")) continue;
+    const linkToken = text.startsWith("/start ") ? text.slice(7).trim() : "";
+    if (!linkToken) {
+      await sendTelegramMessage(
+        chatId,
+        "👋 Welcome to <b>DELPHI</b>! Enter your Ethiopian phone number on the DELPHI website and click <b>Open @delphi_ethiopia_bot</b> to receive your 6-digit login code."
+      ).catch(() => {});
       continue;
     }
 
-    db.prepare(
-      `
-      INSERT INTO telegram_links (phone, chat_id, username, created_at)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(phone) DO UPDATE SET chat_id = excluded.chat_id, username = excluded.username
-    `
-    ).run(reqRow.phone, chatId, username, nowIso);
+    const { data: reqRow } = await supabase
+      .from("telegram_link_requests")
+      .select("token, phone, expires_at, consumed")
+      .eq("token", linkToken)
+      .maybeSingle();
 
-    db.prepare("UPDATE telegram_link_requests SET consumed = 1 WHERE token = ?").run(
-      linkToken
+    if (!reqRow || reqRow.consumed === 1 || reqRow.expires_at <= nowIso) {
+      await sendTelegramMessage(
+        chatId,
+        "⚠️ This login link has expired. Please go back to DELPHI and request a new code."
+      ).catch(() => {});
+      continue;
+    }
+
+    await supabase.from("telegram_links").upsert(
+      {
+        phone: reqRow.phone,
+        chat_id: chatId,
+        username,
+        created_at: nowIso,
+      },
+      { onConflict: "phone" }
     );
+
+    await supabase
+      .from("telegram_link_requests")
+      .update({ consumed: 1 })
+      .eq("token", linkToken);
+
+    await sendTelegramMessage(
+      chatId,
+      `✅ Connected <b>${reqRow.phone}</b> to DELPHI. Sending your login code now...`
+    ).catch(() => {});
   }
 
   if (maxUpdateId >= offset) {
-    db.prepare(
-      `
-      INSERT INTO app_state (key, value) VALUES ('telegram_update_offset', ?)
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    `
-    ).run(String(maxUpdateId + 1));
+    await supabase.from("app_state").upsert(
+      {
+        key: "telegram_update_offset",
+        value: String(maxUpdateId + 1),
+      },
+      { onConflict: "key" }
+    );
   }
 }

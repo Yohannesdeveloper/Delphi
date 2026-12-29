@@ -113,9 +113,11 @@ export default function PortfolioPage() {
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 space-y-4">
       <div className="skeuo-card rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Wallet &amp; Portfolio</h1>
+          <h1 className="text-2xl font-bold text-slate-900">
+            {user?.display_name ? `Welcome, ${user.display_name}` : "Wallet & Portfolio"}
+          </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            {user?.display_name} · {user?.phone}
+            Wallet &amp; Portfolio · {user?.phone}
           </p>
         </div>
         <button
