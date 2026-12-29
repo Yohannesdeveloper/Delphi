@@ -59,7 +59,7 @@ export function ProbabilityChart({ history }: { history: PricePoint[] }) {
 
   if (data.length === 0) {
     return (
-      <div className="h-44 flex items-center justify-center rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-400">
+      <div className="h-44 flex items-center justify-center rounded-xl skeuo-well text-xs text-slate-500">
         No probability history yet
       </div>
     );
@@ -114,7 +114,7 @@ export function ProbabilityChart({ history }: { history: PricePoint[] }) {
         </div>
       </div>
 
-      <div className="relative rounded-xl border border-slate-200 bg-slate-50/60 p-2">
+      <div className="relative rounded-xl skeuo-well p-2">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-44 overflow-visible select-none"

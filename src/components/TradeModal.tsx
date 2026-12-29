@@ -2,10 +2,9 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { quoteBuy } from "@/lib/amm";
 import { useAuth } from "./AuthProvider";
-import { MagneticButton } from "./MagneticButton";
 
 export interface MarketDTO {
   id: string;
@@ -98,19 +97,20 @@ export function TradeModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-2xl skeuo-card overflow-hidden animate-fade-up">
-        <div className="skeuo-dark-console flex items-start justify-between gap-3 px-5 py-4 text-white">
+      <div className="w-full max-w-md rounded-2xl skeuo-card overflow-hidden">
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200/80 dark:border-zinc-800">
           <div>
-            <span className="inline-block rounded-md bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-200 mb-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
               {market.category}
             </span>
-            <h3 className="text-sm font-bold leading-snug text-white">
+            <h3 className="text-sm font-bold leading-snug text-slate-900 dark:text-white mt-0.5">
               {market.title}
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0"
+            aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
@@ -127,10 +127,10 @@ export function TradeModal({
               className={`rounded-xl py-2.5 px-3 text-sm font-bold flex items-center justify-between ${
                 side === "YES"
                   ? "skeuo-btn-yes"
-                  : "skeuo-btn-neutral text-emerald-700"
+                  : "skeuo-btn-neutral text-emerald-700 dark:text-emerald-400"
               }`}
             >
-              <span>Buy YES</span>
+              <span>Yes</span>
               <span>{market.yesPercent}¢</span>
             </button>
             <button
@@ -142,51 +142,46 @@ export function TradeModal({
               className={`rounded-xl py-2.5 px-3 text-sm font-bold flex items-center justify-between ${
                 side === "NO"
                   ? "skeuo-btn-no"
-                  : "skeuo-btn-neutral text-rose-700"
+                  : "skeuo-btn-neutral text-rose-700 dark:text-rose-400"
               }`}
             >
-              <span>Buy NO</span>
+              <span>No</span>
               <span>{market.noPercent}¢</span>
             </button>
           </div>
 
           <div>
-            <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-              <span className="font-bold uppercase tracking-wider text-slate-600">
-                Wager Amount
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 mb-1.5">
+              <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                Amount (pts)
               </span>
               {user && (
                 <span>
                   Balance:{" "}
-                  <strong className="text-slate-900">
+                  <strong className="text-slate-900 dark:text-white">
                     {user.points_balance.toLocaleString()} pts
                   </strong>
                 </span>
               )}
             </div>
-            <div className="relative">
-              <input
-                type="number"
-                min={5}
-                step="1"
-                value={amountStr}
-                onChange={(e) => {
-                  setAmountStr(e.target.value);
-                  setSuccessMsg(null);
-                }}
-                className="w-full rounded-xl skeuo-input px-3.5 py-2.5 pr-14 text-base font-bold text-slate-900 outline-none"
-              />
-              <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                PTS
-              </span>
-            </div>
+            <input
+              type="number"
+              min={5}
+              step="1"
+              value={amountStr}
+              onChange={(e) => {
+                setAmountStr(e.target.value);
+                setSuccessMsg(null);
+              }}
+              className="w-full rounded-xl skeuo-input px-3.5 py-2.5 text-base font-bold text-slate-900 dark:text-white outline-none"
+            />
             <div className="mt-2 flex gap-1.5">
               {[10, 25, 50, 100, 250].map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => setAmountStr(String(preset))}
-                  className="skeuo-btn-neutral flex-1 rounded-lg py-1.5 text-xs font-bold text-slate-700"
+                  className="skeuo-btn-neutral flex-1 rounded-lg py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-200"
                 >
                   +{preset}
                 </button>
@@ -196,60 +191,58 @@ export function TradeModal({
 
           {quote && (
             <div className="rounded-xl skeuo-well p-3.5 space-y-1.5 text-xs">
-              <div className="flex justify-between text-slate-600">
+              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                 <span>Avg price</span>
-                <span className="font-mono font-semibold text-slate-900">
-                  {(quote.avgPrice * 100).toFixed(1)}¢ / share
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                  {(quote.avgPrice * 100).toFixed(1)}¢
                 </span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Est. shares</span>
-                <span className="font-mono font-bold text-slate-900">
+              <div className="flex justify-between text-slate-600 dark:text-zinc-400">
+                <span>Estimated shares</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white">
                   {quote.sharesOut.toFixed(2)}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-700 pt-1.5 border-t border-slate-300/70">
-                <span className="font-semibold">Potential payout (if {side})</span>
-                <span className="font-mono font-extrabold text-emerald-700">
-                  {quote.potentialPayout.toFixed(2)} pts (+{quote.potentialProfit.toFixed(2)})
+              <div className="flex justify-between text-slate-700 dark:text-zinc-300 pt-1.5 border-t border-slate-300/70 dark:border-zinc-800">
+                <span className="font-semibold">Potential payout</span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  {quote.potentialPayout.toFixed(2)} pts
                 </span>
               </div>
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700">
+            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300">
               {error}
             </div>
           )}
 
           {successMsg && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-medium text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>{successMsg}</span>
+            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+              {successMsg}
             </div>
           )}
 
-          <MagneticButton
+          <button
             type="submit"
             disabled={submitting || amount < 5}
-            className={`w-full rounded-xl py-3 text-sm font-bold disabled:opacity-50 ${
+            className={`w-full rounded-xl py-2.5 text-sm font-bold disabled:opacity-50 ${
               side === "YES" ? "skeuo-btn-yes" : "skeuo-btn-no"
             }`}
           >
             {!user
-              ? "Sign in with Phone to Trade"
+              ? "Sign in to Trade"
               : submitting
-              ? "Placing Order..."
-              : `Confirm ${side} · ${amount} pts`}
-          </MagneticButton>
+              ? "Placing order..."
+              : `Buy ${side} · ${amount} pts`}
+          </button>
 
           <Link
             href={`/markets/${market.id}`}
-            className="flex items-center justify-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700"
+            className="block text-center text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white"
           >
-            Open full market terminal
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            View market details
           </Link>
         </form>
       </div>

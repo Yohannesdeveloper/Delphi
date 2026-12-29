@@ -2,14 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  Coins,
-  PlusCircle,
-  Trophy,
-  Wallet,
-} from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 
 interface PortfolioData {
@@ -102,20 +94,15 @@ export default function PortfolioPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center">
         <div className="skeuo-card rounded-2xl p-8">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-lg">
-            <Wallet className="h-7 w-7" />
-          </div>
-          <h1 className="text-xl font-extrabold text-slate-900">
-            Your DELPHI Wallet &amp; Portfolio
-          </h1>
+          <h1 className="text-xl font-bold text-slate-900">Wallet &amp; Portfolio</h1>
           <p className="mt-2 text-sm text-slate-600">
-            Sign in with your Ethiopian phone number to view your points balance, active positions, and settlement payouts.
+            Sign in with your phone number to view your points balance, active positions, and payouts.
           </p>
           <button
             onClick={openAuthModal}
             className="skeuo-btn-primary mt-6 rounded-xl px-6 py-2.5 text-sm font-bold text-white"
           >
-            Sign In / Register
+            Sign In
           </button>
         </div>
       </div>
@@ -123,64 +110,52 @@ export default function PortfolioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      <div className="skeuo-dark-console rounded-2xl p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 space-y-4">
+      <div className="skeuo-card rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <div className="text-[11px] font-bold uppercase tracking-widest text-amber-400 mb-1">
-            TRADER VAULT
-          </div>
-          <h1 className="text-2xl font-extrabold">Wallet &amp; Portfolio</h1>
-          <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+          <h1 className="text-2xl font-bold text-slate-900">Wallet &amp; Portfolio</h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             {user?.display_name} · {user?.phone}
           </p>
         </div>
         <button
           onClick={handleTopup}
           disabled={toppingUp}
-          className="skeuo-btn-yes inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold disabled:opacity-50"
+          className="skeuo-btn-yes rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold disabled:opacity-50"
         >
-          <PlusCircle className="h-4 w-4" />
-          {toppingUp ? "Adding..." : "Claim +500 Points"}
+          {toppingUp ? "Adding..." : "Add +500 Points"}
         </button>
       </div>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="skeuo-card rounded-2xl p-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Available Points
-          </div>
-          <div className="mt-1.5 text-2xl font-extrabold text-amber-700">
+          <div className="text-xs font-semibold text-slate-500">Available points</div>
+          <div className="mt-1.5 text-2xl font-bold text-slate-900">
             {data ? data.summary.pointsBalance.toLocaleString() : "—"}
           </div>
         </div>
         <div className="skeuo-card rounded-2xl p-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Positions Value
-          </div>
-          <div className="mt-1.5 text-2xl font-extrabold text-slate-900">
+          <div className="text-xs font-semibold text-slate-500">Positions value</div>
+          <div className="mt-1.5 text-2xl font-bold text-slate-900">
             {data ? data.summary.openPositionsValue.toLocaleString() : "—"}
           </div>
         </div>
         <div className="skeuo-card rounded-2xl p-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Total Equity
-          </div>
-          <div className="mt-1.5 text-2xl font-extrabold text-blue-600">
+          <div className="text-xs font-semibold text-slate-500">Total equity</div>
+          <div className="mt-1.5 text-2xl font-bold text-blue-600 dark:text-blue-400">
             {data ? data.summary.totalEquity.toLocaleString() : "—"} pts
           </div>
         </div>
         <div className="skeuo-card rounded-2xl p-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Active Positions
-          </div>
-          <div className="mt-1.5 text-2xl font-extrabold text-emerald-600">
+          <div className="text-xs font-semibold text-slate-500">Active positions</div>
+          <div className="mt-1.5 text-2xl font-bold text-slate-900">
             {data ? data.summary.activeCount : "—"}
           </div>
         </div>
       </div>
 
-      {/* Portfolio Allocation Bar */}
+      {/* Capital Allocation */}
       {data && data.summary.totalEquity > 0 && (() => {
         const yesVal = data.positions
           .filter((p) => !p.settled && p.side === "YES")
@@ -194,41 +169,30 @@ export default function PortfolioPage() {
         const noPct = Math.max(0, 100 - cashPct - yesPct);
         return (
           <div className="skeuo-card rounded-2xl p-4 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-              <span className="uppercase tracking-wider text-slate-600">
-                Capital Allocation
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+              <span className="text-slate-600">Allocation</span>
               <div className="flex flex-wrap items-center gap-4 text-[11px]">
-                <span className="flex items-center gap-1.5 text-amber-700">
-                  <span className="h-2 w-2 rounded-full bg-amber-500" />
-                  Cash {cashPct}%
-                </span>
-                <span className="flex items-center gap-1.5 text-emerald-700">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  YES {yesPct}%
-                </span>
-                <span className="flex items-center gap-1.5 text-rose-700">
-                  <span className="h-2 w-2 rounded-full bg-rose-500" />
-                  NO {noPct}%
-                </span>
+                <span className="text-amber-700 dark:text-amber-400">Cash {cashPct}%</span>
+                <span className="text-emerald-700 dark:text-emerald-400">Yes {yesPct}%</span>
+                <span className="text-rose-700 dark:text-rose-400">No {noPct}%</span>
               </div>
             </div>
-            <div className="h-3 w-full overflow-hidden rounded-full skeuo-well p-0.5 flex gap-0.5">
+            <div className="h-2.5 w-full overflow-hidden rounded-full skeuo-well p-0.5 flex gap-0.5">
               {cashPct > 0 && (
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-300"
+                  className="h-full rounded-full bg-amber-500 transition-all duration-300"
                   style={{ width: `${cashPct}%` }}
                 />
               )}
               {yesPct > 0 && (
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all duration-300"
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                   style={{ width: `${yesPct}%` }}
                 />
               )}
               {noPct > 0 && (
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-600 transition-all duration-300"
+                  className="h-full rounded-full bg-rose-500 transition-all duration-300"
                   style={{ width: `${noPct}%` }}
                 />
               )}
@@ -237,7 +201,7 @@ export default function PortfolioPage() {
         );
       })()}
 
-      {/* Recessed Tabs */}
+      {/* Tabs */}
       <div className="inline-flex gap-1 rounded-xl skeuo-well p-1">
         {(
           [
@@ -251,8 +215,8 @@ export default function PortfolioPage() {
             onClick={() => setTab(t.id)}
             className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-bold transition ${
               tab === t.id
-                ? "bg-white text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.14),inset_0_1px_0_#fff]"
-                : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-xs"
+                : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             {t.label}
@@ -271,7 +235,7 @@ export default function PortfolioPage() {
                 href="/"
                 className="skeuo-btn-primary mt-4 inline-block rounded-xl px-4 py-2 text-xs font-bold text-white"
               >
-                Explore Open Markets
+                Browse Markets
               </Link>
             </div>
           ) : (
@@ -287,8 +251,8 @@ export default function PortfolioPage() {
                       <span
                         className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
                           pos.side === "YES"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-rose-100 text-rose-800"
+                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                            : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
                         }`}
                       >
                         {pos.side}
@@ -297,8 +261,7 @@ export default function PortfolioPage() {
                         {pos.market_category}
                       </span>
                       {pos.settled === 1 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                          <Trophy className="h-3 w-3 text-amber-600" />
+                        <span className="rounded-full bg-slate-200 dark:bg-zinc-800 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-zinc-300">
                           Settled ({pos.market_outcome})
                         </span>
                       )}
@@ -312,7 +275,7 @@ export default function PortfolioPage() {
                     </div>
                   </div>
                   <div className="text-left sm:text-right shrink-0">
-                    <div className="text-sm font-extrabold text-slate-900">
+                    <div className="text-sm font-bold text-slate-900">
                       {pos.settled
                         ? `Payout: ${pos.payout.toFixed(2)}`
                         : `${pos.currentValue.toFixed(2)}`}{" "}
@@ -333,7 +296,7 @@ export default function PortfolioPage() {
           )}
         </div>
       ) : tab === "trades" ? (
-        <div className="skeuo-card rounded-2xl divide-y divide-slate-200/80">
+        <div className="skeuo-card rounded-2xl divide-y divide-slate-200/80 dark:divide-zinc-800">
           {data.trades.length === 0 ? (
             <p className="p-8 text-center text-sm text-slate-500">No trades recorded yet.</p>
           ) : (
@@ -355,34 +318,18 @@ export default function PortfolioPage() {
           )}
         </div>
       ) : (
-        <div className="skeuo-card rounded-2xl divide-y divide-slate-200/80">
+        <div className="skeuo-card rounded-2xl divide-y divide-slate-200/80 dark:divide-zinc-800">
           {data.walletTransactions.map((tx) => (
             <div key={tx.id} className="flex items-center justify-between p-4 text-xs sm:text-sm">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
-                    tx.amount >= 0
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-slate-200 text-slate-700"
-                  }`}
-                >
-                  {tx.amount >= 0 ? (
-                    <ArrowDownLeft className="h-4 w-4" />
-                  ) : (
-                    <ArrowUpRight className="h-4 w-4" />
-                  )}
-                </div>
-                <div>
-                  <div className="font-semibold text-slate-900">{tx.note}</div>
-                  <div className="text-xs text-slate-500 flex items-center gap-2">
-                    <Coins className="h-3 w-3" />
-                    {tx.type} · {new Date(tx.created_at).toLocaleString()}
-                  </div>
+              <div>
+                <div className="font-semibold text-slate-900">{tx.note}</div>
+                <div className="text-xs text-slate-500">
+                  {tx.type} · {new Date(tx.created_at).toLocaleString()}
                 </div>
               </div>
               <div className="text-right shrink-0 ml-3">
                 <div
-                  className={`font-mono font-extrabold ${
+                  className={`font-mono font-bold ${
                     tx.amount >= 0 ? "text-emerald-600" : "text-slate-900"
                   }`}
                 >
