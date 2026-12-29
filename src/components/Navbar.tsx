@@ -6,30 +6,30 @@ import {
   BarChart3,
   Coins,
   LogOut,
-  Shield,
+  Moon,
+  Sun,
   TrendingUp,
   Trophy,
   Wallet,
 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { MagneticButton } from "./MagneticButton";
+import { useTheme } from "./ThemeProvider";
 
 export function Navbar() {
   const pathname = usePathname();
   const { user, loading, openAuthModal, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
 
   const navItems = [
     { href: "/", label: "Markets", icon: TrendingUp },
     { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
     { href: "/portfolio", label: "Portfolio", icon: Wallet },
-    ...(user?.role === "admin"
-      ? [{ href: "/admin", label: "Admin", icon: Shield }]
-      : []),
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/50 bg-[#e4ebf5]/95 shadow-[0_6px_16px_rgba(163,177,198,0.45)] backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/50 dark:border-white/10 bg-[#e4ebf5]/95 dark:bg-black/95 shadow-[0_6px_16px_rgba(163,177,198,0.45)] dark:shadow-[0_6px_20px_rgba(0,0,0,0.9)] backdrop-blur-md transition-colors">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-6">
             <Link href="/" className="flex items-center gap-2.5 group">
@@ -37,11 +37,11 @@ export function Navbar() {
                 <BarChart3 className="h-5 w-5" />
               </div>
               <div className="leading-tight flex items-center">
-                <span className="text-lg font-extrabold tracking-tight text-slate-900">
+                <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
                   DELPHI
                 </span>
-                <span className="ml-2 rounded-md border border-emerald-300 bg-gradient-to-b from-emerald-50 to-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
-                  ETHIOPIA
+                <span className="ml-2 rounded-md border border-slate-300/80 bg-slate-200/70 dark:border-zinc-800 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
+                  ET
                 </span>
               </div>
             </Link>
@@ -72,6 +72,19 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              aria-label="Toggle color theme"
+              className="skeuo-btn-neutral rounded-xl p-2 text-slate-600 dark:text-amber-300 hover:text-slate-900"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+
             {loading ? (
               <div className="h-9 w-28 animate-pulse rounded-xl bg-slate-200" />
             ) : user ? (

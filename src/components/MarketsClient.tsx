@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Calendar,
-  PlusCircle,
   Search,
   Sparkles,
   TrendingUp,
@@ -22,15 +21,6 @@ export interface EnrichedMarketDTO extends MarketDTO {
 
 const CATEGORIES = ["All", "Economy", "Tech", "Sports", "Culture", "Weather"];
 
-const CATEGORY_COLORS: Record<string, string> = {
-  Economy: "bg-blue-50 text-blue-800 border-blue-200",
-  Tech: "bg-violet-50 text-violet-800 border-violet-200",
-  Sports: "bg-amber-50 text-amber-800 border-amber-200",
-  Culture: "bg-pink-50 text-pink-800 border-pink-200",
-  Weather: "bg-cyan-50 text-cyan-800 border-cyan-200",
-  Politics: "bg-slate-100 text-slate-800 border-slate-200",
-};
-
 export function MarketsClient({
   initialMarkets,
 }: {
@@ -38,7 +28,7 @@ export function MarketsClient({
 }) {
   const [markets, setMarkets] = useState<EnrichedMarketDTO[]>(initialMarkets);
   const [category, setCategory] = useState("All");
-  const [statusFilter, setStatusFilter] = useState<"OPEN" | "RESOLVED" | "ALL">("OPEN");
+  const [statusFilter, setStatusFilter] = useState<"OPEN" | "RESOLVED" | "ALL">("ALL");
   const [sortBy, setSortBy] = useState<"featured" | "volume" | "ending">("featured");
   const [query, setQuery] = useState("");
   const [tradeTarget, setTradeTarget] = useState<{
@@ -180,17 +170,8 @@ export function MarketsClient({
             Ethiopia&apos;s Real-World Prediction Market
           </h1>
           <p className="text-sm text-slate-300 max-w-xl mx-auto">
-            No markets are published yet. Open the Admin Command Center to create your first live YES/NO prediction market.
+            Live prediction markets will appear here as soon as new events are published.
           </p>
-          <div className="pt-2">
-            <Link
-              href="/admin"
-              className="skeuo-btn-primary inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white"
-            >
-              <PlusCircle className="h-4 w-4" />
-              Create First Market
-            </Link>
-          </div>
         </div>
       )}
 
@@ -203,16 +184,16 @@ export function MarketsClient({
               onClick={() => setCategory(cat)}
               className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
                 category === cat
-                  ? "bg-white text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.14),inset_0_1px_0_#fff] border border-slate-200/80"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-slate-900 text-white dark:bg-white dark:text-black shadow-sm"
+                  : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <span>{cat}</span>
               <span
-                className={`rounded-md px-1.5 py-0.2 text-[10px] ${
+                className={`rounded-md px-1.5 py-0.5 text-[11px] font-extrabold leading-none ${
                   category === cat
-                    ? "bg-blue-50 text-blue-700"
-                    : "bg-slate-200/70 text-slate-600"
+                    ? "bg-white/20 text-white dark:bg-black/15 dark:text-black"
+                    : "bg-slate-300/80 text-slate-800 dark:bg-zinc-800 dark:text-zinc-200"
                 }`}
               >
                 {categoryCounts[cat] ?? 0}
@@ -282,9 +263,6 @@ export function MarketsClient({
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((market, idx) => {
             const isOpen = market.status === "OPEN";
-            const catStyle =
-              CATEGORY_COLORS[market.category] ??
-              "bg-slate-100 text-slate-700 border-slate-200";
             const delta = market.delta ?? 0;
 
             return (
@@ -295,9 +273,7 @@ export function MarketsClient({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] ${catStyle}`}
-                    >
+                    <span className="rounded-md border border-slate-300/80 bg-slate-200/70 dark:border-zinc-800 dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-bold tracking-wide text-slate-700 dark:text-zinc-300">
                       {market.category}
                     </span>
 
@@ -418,8 +394,8 @@ export function MarketsClient({
 
       {/* How It Works Strip */}
       <div className="skeuo-card rounded-2xl p-5 sm:p-6">
-        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-blue-700 mb-3">
-          <Sparkles className="h-4 w-4" />
+        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400 mb-3">
+          <Sparkles className="h-4 w-4 text-blue-600" />
           How DELPHI Works
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sm:text-sm">

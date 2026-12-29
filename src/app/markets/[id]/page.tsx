@@ -239,6 +239,9 @@ export default function MarketDetailPage() {
                   <Users className="h-3.5 w-3.5" />
                   {market.traders_count} traders
                 </span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  Pool Liquidity: {Math.round(market.yes_pool + market.no_pool).toLocaleString()} shares
+                </span>
               </div>
             </div>
 
@@ -462,7 +465,7 @@ export default function MarketDetailPage() {
                 </div>
 
                 {quote && quote.type === "BUY" && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1.5 text-xs">
+                  <div className="rounded-xl skeuo-well p-3 space-y-1.5 text-xs">
                     <div className="flex justify-between text-slate-600">
                       <span>Avg price</span>
                       <span className="font-mono font-medium text-slate-900">
@@ -475,9 +478,18 @@ export default function MarketDetailPage() {
                         {quote.data.sharesOut.toFixed(2)}
                       </span>
                     </div>
-                    <div className="flex justify-between text-slate-600 pt-1 border-t border-slate-200">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Post-trade {side} odds</span>
+                      <span className="font-mono font-semibold text-blue-700">
+                        {Math.round(
+                          (side === "YES" ? quote.data.newYesProb : quote.data.newNoProb) * 100
+                        )}
+                        %
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-slate-600 pt-1 border-t border-slate-300/70">
                       <span>Max payout</span>
-                      <span className="font-mono font-bold text-emerald-600">
+                      <span className="font-mono font-bold text-emerald-700">
                         {quote.data.potentialPayout.toFixed(2)} pts
                       </span>
                     </div>

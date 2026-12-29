@@ -180,6 +180,63 @@ export default function PortfolioPage() {
         </div>
       </div>
 
+      {/* Portfolio Allocation Bar */}
+      {data && data.summary.totalEquity > 0 && (() => {
+        const yesVal = data.positions
+          .filter((p) => !p.settled && p.side === "YES")
+          .reduce((s, p) => s + p.currentValue, 0);
+        const noVal = data.positions
+          .filter((p) => !p.settled && p.side === "NO")
+          .reduce((s, p) => s + p.currentValue, 0);
+        const total = data.summary.totalEquity;
+        const cashPct = Math.round((data.summary.pointsBalance / total) * 100);
+        const yesPct = Math.round((yesVal / total) * 100);
+        const noPct = Math.max(0, 100 - cashPct - yesPct);
+        return (
+          <div className="skeuo-card rounded-2xl p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+              <span className="uppercase tracking-wider text-slate-600">
+                Capital Allocation
+              </span>
+              <div className="flex flex-wrap items-center gap-4 text-[11px]">
+                <span className="flex items-center gap-1.5 text-amber-700">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  Cash {cashPct}%
+                </span>
+                <span className="flex items-center gap-1.5 text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  YES {yesPct}%
+                </span>
+                <span className="flex items-center gap-1.5 text-rose-700">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  NO {noPct}%
+                </span>
+              </div>
+            </div>
+            <div className="h-3 w-full overflow-hidden rounded-full skeuo-well p-0.5 flex gap-0.5">
+              {cashPct > 0 && (
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-300"
+                  style={{ width: `${cashPct}%` }}
+                />
+              )}
+              {yesPct > 0 && (
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-all duration-300"
+                  style={{ width: `${yesPct}%` }}
+                />
+              )}
+              {noPct > 0 && (
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-rose-400 to-rose-600 transition-all duration-300"
+                  style={{ width: `${noPct}%` }}
+                />
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Recessed Tabs */}
       <div className="inline-flex gap-1 rounded-xl skeuo-well p-1">
         {(
