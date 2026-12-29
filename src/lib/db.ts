@@ -1,9 +1,27 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "delphi.db");
+function resolveDbPath(): string {
+  const localDir = path.join(process.cwd(), "data");
+  if (!process.env.VERCEL && !process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    try {
+      if (!fs.existsSync(localDir)) {
+        fs.mkdirSync(localDir, { recursive: true });
+      }
+      fs.accessSync(localDir, fs.constants.W_OK);
+      return path.join(localDir, "delphi.db");
+    } catch {
+      // Fall back to /tmp if workspace directory is read-only
+    }
+  }
+  const tmpDir = path.join(os.tmpdir(), "delphi-data");
+  if (!fs.existsSync(tmpDir)) {
+    fs.mkdirSync(tmpDir, { recursive: true });
+  }
+  return path.join(tmpDir, "delphi.db");
+}
 
 declare global {
   var __delphiDb: DatabaseSync | undefined;
@@ -142,10 +160,8 @@ function initSchema(db: DatabaseSync) {
 
 export function getDb(): DatabaseSync {
   if (!globalThis.__delphiDb) {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    const db = new DatabaseSync(DB_PATH);
+    const dbPath = resolveDbPath();
+    const db = new DatabaseSync(dbPath);
     initSchema(db);
     globalThis.__delphiDb = db;
   }
