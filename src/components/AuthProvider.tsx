@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { useRealtimeSync } from "@/lib/supabase-browser";
 
 export interface User {
   id: string;
@@ -54,6 +55,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshUser();
   }, [refreshUser]);
+
+  useRealtimeSync(
+    "user_wallet_live",
+    user ? [{ table: "users", filter: `id=eq.${user.id}` }] : [],
+    refreshUser,
+    Boolean(user),
+    8000
+  );
 
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });

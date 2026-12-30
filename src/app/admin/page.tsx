@@ -3,10 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
+import { MARKET_CATEGORIES } from "@/lib/categories";
+import { useRealtimeSync } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/AuthProvider";
 import { MarketDTO } from "@/components/TradeModal";
 
-const CATEGORIES = ["Economy", "Tech", "Sports", "Politics", "Culture", "Weather"];
+const CATEGORIES = MARKET_CATEGORIES;
 
 interface AdminDeposit {
   id: string;
@@ -66,6 +68,14 @@ export default function AdminPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useRealtimeSync(
+    "admin_live",
+    [{ table: "markets" }, { table: "deposits" }],
+    loadData,
+    user?.role === "admin",
+    5000
+  );
 
   const stats = useMemo(() => {
     const open = markets.filter((m) => m.status === "OPEN").length;
@@ -276,23 +286,23 @@ export default function AdminPage() {
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">
               Question
             </label>
-            <input
-              type="text"
+            <textarea
+              rows={3}
               placeholder="Will Ethiopia..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl skeuo-input px-3 py-1.5 text-xs font-medium outline-none"
+              className="w-full min-h-[88px] rounded-xl skeuo-input px-3 py-2.5 text-sm font-medium outline-none resize-y"
               required
             />
           </div>
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-              Resolution rules
+              Description
             </label>
             <textarea
               rows={2}
-              placeholder="Resolves YES if..."
+              placeholder="Describe the event and how it resolves..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full rounded-xl skeuo-input px-3 py-1.5 text-xs font-medium outline-none"

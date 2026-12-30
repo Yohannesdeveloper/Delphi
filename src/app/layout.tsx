@@ -18,6 +18,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+        />
+      </head>
       <body className="min-h-full flex flex-col pb-16 md:pb-0">
         <ThemeProvider>
           <AuthProvider>

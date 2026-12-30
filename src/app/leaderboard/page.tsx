@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useRealtimeSync } from "@/lib/supabase-browser";
 
 interface LeaderboardEntry {
   id: string;
@@ -16,12 +17,29 @@ export default function LeaderboardPage() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetch("/api/leaderboard", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => setEntries(d.leaderboard ?? []))
-      .finally(() => setLoading(false));
+  const loadLeaderboard = useCallback(async () => {
+    try {
+      const res = await fetch("/api/leaderboard", { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        setEntries(d.leaderboard ?? []);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadLeaderboard();
+  }, [loadLeaderboard]);
+
+  useRealtimeSync(
+    "leaderboard_live",
+    [{ table: "users" }, { table: "positions" }, { table: "trades" }],
+    loadLeaderboard,
+    true,
+    8000
+  );
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-6 sm:py-8 space-y-6">

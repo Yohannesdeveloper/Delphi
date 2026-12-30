@@ -7,6 +7,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { quoteBuy, quoteSell } from "@/lib/amm";
+import { useRealtimeSync } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/AuthProvider";
 import { PricePoint, ProbabilityChart } from "@/components/ProbabilityChart";
 import { MarketDTO } from "@/components/TradeModal";
@@ -68,6 +69,19 @@ export default function MarketDetailPage() {
   useEffect(() => {
     loadMarket();
   }, [loadMarket, user?.id]);
+
+  useRealtimeSync(
+    `market_${marketId}`,
+    [
+      { table: "markets", filter: `id=eq.${marketId}` },
+      { table: "trades", filter: `market_id=eq.${marketId}` },
+      { table: "market_price_history", filter: `market_id=eq.${marketId}` },
+      { table: "positions", filter: `market_id=eq.${marketId}` },
+    ],
+    loadMarket,
+    Boolean(marketId),
+    5000
+  );
 
   const activePosition = positions.find((p) => p.side === side && p.shares > 0);
   const amount = Number(amountStr) || 0;
@@ -240,7 +254,7 @@ export default function MarketDetailPage() {
             {/* Rules & Resolution Source */}
             <div className="mt-6 space-y-3 border-t border-slate-100 pt-5">
               <h2 className="text-sm font-semibold text-slate-900">
-                Resolution Rules
+                Description
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed">{market.description}</p>
               <div className="rounded-xl skeuo-well px-3.5 py-2.5 text-xs text-slate-600">

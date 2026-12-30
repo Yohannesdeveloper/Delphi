@@ -47,6 +47,7 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get("category");
     const status = searchParams.get("status");
     const q = searchParams.get("q")?.trim();
+    const includeHistory = searchParams.get("includeHistory") === "1";
 
     const supabase = getSupabaseAdmin();
     let query = supabase.from("markets").select("*");
@@ -73,9 +74,33 @@ export async function GET(req: NextRequest) {
       (a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9)
     );
 
-    return NextResponse.json({
-      markets: sorted.map(serializeMarket),
+    if (!includeHistory) {
+      return NextResponse.json({
+        markets: sorted.map(serializeMarket),
+      });
+    }
+
+    const { data: historyRows } = await supabase
+      .from("market_price_history")
+      .select("market_id, yes_prob")
+      .order("created_at", { ascending: true });
+
+    const sparkMap = new Map<string, number[]>();
+    for (const h of historyRows ?? []) {
+      const arr = sparkMap.get(h.market_id) ?? [];
+      arr.push(Number(h.yes_prob));
+      sparkMap.set(h.market_id, arr);
+    }
+
+    const enriched = sorted.map((r) => {
+      const base = serializeMarket(r);
+      const pts = (sparkMap.get(r.id) ?? []).slice(-14);
+      const delta =
+        pts.length >= 2 ? Math.round((pts[pts.length - 1] - pts[0]) * 1000) / 10 : 0;
+      return { ...base, sparkline: pts, delta };
     });
+
+    return NextResponse.json({ markets: enriched });
   } catch (err) {
     console.error("GET /api/markets error:", err);
     return NextResponse.json({ error: "Failed to load markets" }, { status: 500 });

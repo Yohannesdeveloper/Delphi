@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRealtimeSync } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/AuthProvider";
 import { TopUpModal } from "@/components/TopUpModal";
 
@@ -96,6 +97,21 @@ export default function PortfolioPage() {
       loadPortfolio();
     }
   }, [authLoading, loadPortfolio]);
+
+  useRealtimeSync(
+    "portfolio_live",
+    user
+      ? [
+          { table: "positions", filter: `user_id=eq.${user.id}` },
+          { table: "deposits", filter: `user_id=eq.${user.id}` },
+          { table: "wallet_transactions", filter: `user_id=eq.${user.id}` },
+          { table: "markets" },
+        ]
+      : [],
+    loadPortfolio,
+    Boolean(user),
+    5000
+  );
 
   if (!authLoading && !user) {
     return (
