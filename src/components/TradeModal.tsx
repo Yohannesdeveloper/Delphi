@@ -40,7 +40,7 @@ export function TradeModal({
 }) {
   const { user, refreshUser, openAuthModal } = useAuth();
   const [side, setSide] = useState<"YES" | "NO">(initialSide);
-  const [amountStr, setAmountStr] = useState("50");
+  const [amountStr, setAmountStr] = useState("500");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -86,7 +86,7 @@ export function TradeModal({
       await refreshUser();
       onTraded(data.market);
       setSuccessMsg(
-        `Bought ${data.sharesAmount.toFixed(2)} ${side} shares for ${data.pointsAmount} pts`
+        `Bought ${data.sharesAmount.toFixed(2)} ${side} shares for ${data.pointsAmount} ETB`
       );
     } catch {
       setError("Network error while placing trade.");
@@ -131,7 +131,7 @@ export function TradeModal({
               }`}
             >
               <span>Yes</span>
-              <span>{market.yesPercent}¢</span>
+              <span>{(market.yesPercent / 100).toFixed(2)} ETB</span>
             </button>
             <button
               type="button"
@@ -146,27 +146,27 @@ export function TradeModal({
               }`}
             >
               <span>No</span>
-              <span>{market.noPercent}¢</span>
+              <span>{(market.noPercent / 100).toFixed(2)} ETB</span>
             </button>
           </div>
 
           <div>
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 mb-1.5">
               <span className="font-semibold text-slate-700 dark:text-zinc-300">
-                Amount (pts)
+                Amount (ETB)
               </span>
               {user && (
                 <span>
                   Balance:{" "}
                   <strong className="text-slate-900 dark:text-white">
-                    {user.points_balance.toLocaleString()} pts
+                    {user.points_balance.toLocaleString()} ETB
                   </strong>
                 </span>
               )}
             </div>
             <input
               type="number"
-              min={5}
+              min={50}
               step="1"
               value={amountStr}
               onChange={(e) => {
@@ -176,7 +176,7 @@ export function TradeModal({
               className="w-full rounded-xl skeuo-input px-3.5 py-2.5 text-base font-bold text-slate-900 dark:text-white outline-none"
             />
             <div className="mt-2 flex gap-1.5">
-              {[10, 25, 50, 100, 250].map((preset) => (
+              {[100, 250, 500, 1000, 2500].map((preset) => (
                 <button
                   key={preset}
                   type="button"
@@ -194,7 +194,7 @@ export function TradeModal({
               <div className="flex justify-between text-slate-600 dark:text-zinc-400">
                 <span>Avg price</span>
                 <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                  {(quote.avgPrice * 100).toFixed(1)}¢
+                  {quote.avgPrice.toFixed(2)} ETB
                 </span>
               </div>
               <div className="flex justify-between text-slate-600 dark:text-zinc-400">
@@ -206,7 +206,7 @@ export function TradeModal({
               <div className="flex justify-between text-slate-700 dark:text-zinc-300 pt-1.5 border-t border-slate-300/70 dark:border-zinc-800">
                 <span className="font-semibold">Potential payout</span>
                 <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  {quote.potentialPayout.toFixed(2)} pts
+                  {quote.potentialPayout.toFixed(2)} ETB
                 </span>
               </div>
             </div>
@@ -226,7 +226,7 @@ export function TradeModal({
 
           <button
             type="submit"
-            disabled={submitting || amount < 5}
+            disabled={submitting || amount < 50}
             className={`w-full rounded-xl py-2.5 text-sm font-bold disabled:opacity-50 ${
               side === "YES" ? "skeuo-btn-yes" : "skeuo-btn-no"
             }`}
@@ -235,7 +235,7 @@ export function TradeModal({
               ? "Sign in to Trade"
               : submitting
               ? "Placing order..."
-              : `Buy ${side} · ${amount} pts`}
+              : `Buy ${side} · ${amount} ETB`}
           </button>
 
           <Link

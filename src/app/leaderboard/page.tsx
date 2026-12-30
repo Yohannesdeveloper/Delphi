@@ -28,7 +28,7 @@ export default function LeaderboardPage() {
       <div className="skeuo-card rounded-2xl p-5 sm:p-6">
         <h1 className="text-2xl font-bold text-slate-900">Leaderboard</h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-          Top traders ranked by total equity (available points plus open positions).
+          Top traders ranked by total equity in ETB (available balance plus open positions).
         </p>
       </div>
 
@@ -74,7 +74,7 @@ export default function LeaderboardPage() {
                     {entry.net_profit.toFixed(0)}
                   </div>
                   <div className="col-span-5 sm:col-span-2 text-right font-mono font-bold text-slate-900">
-                    {entry.total_equity.toLocaleString()} pts
+                    {entry.total_equity.toLocaleString()} ETB
                   </div>
                 </div>
               );

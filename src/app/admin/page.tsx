@@ -2,15 +2,33 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Trash2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { MarketDTO } from "@/components/TradeModal";
 
 const CATEGORIES = ["Economy", "Tech", "Sports", "Politics", "Culture", "Weather"];
 
+interface AdminDeposit {
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_phone: string;
+  method: "TELEBIRR" | "CBE";
+  amount_etb: number;
+  points_amount: number;
+  reference_text: string | null;
+  screenshot_data: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  created_at: string;
+}
+
 export default function AdminPage() {
   const { user, loading: authLoading, openAuthModal } = useAuth();
   const [markets, setMarkets] = useState<MarketDTO[]>([]);
+  const [deposits, setDeposits] = useState<AdminDeposit[]>([]);
+  const [panelView, setPanelView] = useState<"markets" | "deposits">("markets");
   const [statusTab, setStatusTab] = useState<"ALL" | "OPEN" | "CLOSED" | "RESOLVED">("ALL");
+  const [previewImg, setPreviewImg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,28 +42,38 @@ export default function AdminPage() {
   const [featured, setFeatured] = useState(true);
   const [creating, setCreating] = useState(false);
 
-  const loadMarkets = useCallback(async () => {
+  const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/markets?status=ALL", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
+      const [mRes, dRes] = await Promise.all([
+        fetch("/api/markets?status=ALL", { cache: "no-store" }),
+        user?.role === "admin"
+          ? fetch("/api/deposits?scope=admin", { cache: "no-store" })
+          : Promise.resolve(null),
+      ]);
+      if (mRes.ok) {
+        const data = await mRes.json();
         setMarkets(data.markets ?? []);
+      }
+      if (dRes && dRes.ok) {
+        const dJson = await dRes.json();
+        setDeposits(dJson.deposits ?? []);
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.role]);
 
   useEffect(() => {
-    loadMarkets();
-  }, [loadMarkets]);
+    loadData();
+  }, [loadData]);
 
   const stats = useMemo(() => {
     const open = markets.filter((m) => m.status === "OPEN").length;
     const resolved = markets.filter((m) => m.status === "RESOLVED").length;
     const totalVol = markets.reduce((acc, m) => acc + m.volume_points, 0);
-    return { total: markets.length, open, resolved, totalVol };
-  }, [markets]);
+    const pendingDeposits = deposits.filter((d) => d.status === "PENDING").length;
+    return { total: markets.length, open, resolved, totalVol, pendingDeposits };
+  }, [markets, deposits]);
 
   const visibleMarkets = useMemo(() => {
     if (statusTab === "ALL") return markets;
@@ -80,7 +108,7 @@ export default function AdminPage() {
       setDescription("");
       setResolutionSource("");
       setNotice(`Published: "${data.market.title}"`);
-      await loadMarkets();
+      await loadData();
     } catch {
       setError("Network error creating market");
     } finally {
@@ -103,9 +131,9 @@ export default function AdminPage() {
     }
     const s = data.settlement;
     setNotice(
-      `Resolved as ${outcome}. Settled ${s.settledPositions} position(s), paid out ${s.totalPayout.toFixed(2)} pts.`
+      `Resolved as ${outcome}. Settled ${s.settledPositions} position(s), paid out ${s.totalPayout.toFixed(2)} ETB.`
     );
-    await loadMarkets();
+    await loadData();
   }
 
   async function handleToggleStatus(marketId: string, nextStatus: "OPEN" | "CLOSED") {
@@ -116,8 +144,61 @@ export default function AdminPage() {
       body: JSON.stringify({ status: nextStatus }),
     });
     if (res.ok) {
-      await loadMarkets();
+      await loadData();
     }
+  }
+
+  async function handleReviewDeposit(depositId: string, decision: "APPROVED" | "REJECTED") {
+    setError(null);
+    setNotice(null);
+    const res = await fetch(`/api/deposits/${depositId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setError(data.error || "Could not review deposit");
+      return;
+    }
+    setNotice(
+      decision === "APPROVED"
+        ? `Deposit approved. Credited ${data.result.pointsAmount} ETB to user wallet.`
+        : "Deposit rejected."
+    );
+    await loadData();
+  }
+
+  async function handleDeleteMarket(marketId: string, marketTitle: string) {
+    if (!window.confirm(`Delete market "${marketTitle}"? This cannot be undone.`)) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    const res = await fetch(`/api/markets/${marketId}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error || "Failed to delete market");
+      return;
+    }
+    setNotice(`Deleted market: "${marketTitle}"`);
+    await loadData();
+  }
+
+  async function handleDeleteDeposit(depositId: string) {
+    if (!window.confirm("Delete this deposit record?")) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    const res = await fetch(`/api/deposits/${depositId}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setError(data.error || "Failed to delete deposit");
+      return;
+    }
+    setNotice("Deleted deposit record.");
+    await loadData();
   }
 
   if (!authLoading && (!user || user.role !== "admin")) {
@@ -126,7 +207,7 @@ export default function AdminPage() {
         <div className="skeuo-card rounded-2xl p-6">
           <h1 className="text-lg font-bold text-slate-900">Admin Console</h1>
           <p className="mt-1.5 text-xs text-slate-600">
-            Sign in with an admin account to manage markets and settle outcomes.
+            Sign in with an admin account to manage markets, approve deposits, and settle outcomes.
           </p>
           <button
             onClick={openAuthModal}
@@ -147,12 +228,12 @@ export default function AdminPage() {
           <h1 className="text-lg font-bold text-slate-900">
             {user?.display_name ? `Welcome, ${user.display_name}` : "Admin Console"}
           </h1>
-          <p className="text-xs text-slate-500">Create markets, toggle status, and settle outcomes</p>
+          <p className="text-xs text-slate-500">Manage markets, approve deposits, and settle outcomes</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="skeuo-well rounded-lg px-3 py-1.5 text-xs">
-            <span className="text-slate-500 mr-1.5">Total</span>
+            <span className="text-slate-500 mr-1.5">Markets</span>
             <strong className="text-slate-900">{stats.total}</strong>
           </div>
           <div className="skeuo-well rounded-lg px-3 py-1.5 text-xs">
@@ -160,13 +241,13 @@ export default function AdminPage() {
             <strong className="text-emerald-600">{stats.open}</strong>
           </div>
           <div className="skeuo-well rounded-lg px-3 py-1.5 text-xs">
-            <span className="text-slate-500 mr-1.5">Resolved</span>
-            <strong className="text-slate-900">{stats.resolved}</strong>
+            <span className="text-slate-500 mr-1.5">Pending Deposits</span>
+            <strong className="text-amber-600">{stats.pendingDeposits}</strong>
           </div>
           <div className="skeuo-well rounded-lg px-3 py-1.5 text-xs">
             <span className="text-slate-500 mr-1.5">Vol</span>
             <strong className="text-slate-900">
-              {Math.round(stats.totalVol).toLocaleString()} pts
+              {Math.round(stats.totalVol).toLocaleString()} ETB
             </strong>
           </div>
         </div>
@@ -300,114 +381,238 @@ export default function AdminPage() {
           </div>
         </form>
 
-        {/* Right: Structured Markets Table */}
+        {/* Right: Markets & Deposits Management */}
         <div className="lg:col-span-8 skeuo-card rounded-2xl overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-200/80 dark:border-zinc-800">
-            <h2 className="text-sm font-bold text-slate-900">
-              Markets ({visibleMarkets.length})
-            </h2>
             <div className="inline-flex gap-1 rounded-lg skeuo-well p-0.5">
-              {(["ALL", "OPEN", "CLOSED", "RESOLVED"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  onClick={() => setStatusTab(tab)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
-                    statusTab === tab
-                      ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-2xs"
-                      : "text-slate-500 hover:text-slate-800 dark:text-zinc-400"
-                  }`}
-                >
-                  {tab === "ALL" ? "All" : tab.charAt(0) + tab.slice(1).toLowerCase()}
-                </button>
-              ))}
+              <button
+                onClick={() => setPanelView("markets")}
+                className={`rounded-md px-3 py-1 text-xs font-bold transition ${
+                  panelView === "markets"
+                    ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800 dark:text-zinc-400"
+                }`}
+              >
+                Markets ({markets.length})
+              </button>
+              <button
+                onClick={() => setPanelView("deposits")}
+                className={`rounded-md px-3 py-1 text-xs font-bold transition ${
+                  panelView === "deposits"
+                    ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800 dark:text-zinc-400"
+                }`}
+              >
+                Deposits ({stats.pendingDeposits} pending)
+              </button>
             </div>
+
+            {panelView === "markets" && (
+              <div className="inline-flex gap-1 rounded-lg skeuo-well p-0.5">
+                {(["ALL", "OPEN", "CLOSED", "RESOLVED"] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setStatusTab(tab)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-bold transition ${
+                      statusTab === tab
+                        ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-2xs"
+                        : "text-slate-500 hover:text-slate-800 dark:text-zinc-400"
+                    }`}
+                  >
+                    {tab === "ALL" ? "All" : tab.charAt(0) + tab.slice(1).toLowerCase()}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {loading ? (
             <div className="p-8 text-center text-xs text-slate-500">Loading...</div>
-          ) : visibleMarkets.length === 0 ? (
+          ) : panelView === "markets" ? (
+            visibleMarkets.length === 0 ? (
+              <div className="p-10 text-center text-xs text-slate-500">
+                No markets in this view.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200/70 dark:divide-zinc-800">
+                {visibleMarkets.map((m) => (
+                  <div
+                    key={m.id}
+                    className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-zinc-900/40 transition"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          {m.category}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            m.status === "OPEN"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : m.status === "CLOSED"
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                              : "bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300"
+                          }`}
+                        >
+                          {m.status}
+                          {m.outcome ? ` · ${m.outcome}` : ""}
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-500">
+                          {m.yesPercent}% Yes · {Math.round(m.volume_points)} ETB · {m.traders_count} traders
+                        </span>
+                      </div>
+                      <Link
+                        href={`/markets/${m.id}`}
+                        className="block truncate text-xs sm:text-sm font-bold text-slate-900 hover:text-blue-600"
+                      >
+                        {m.title}
+                      </Link>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {m.status !== "RESOLVED" && (
+                        <>
+                          {m.status === "OPEN" ? (
+                            <button
+                              onClick={() => handleToggleStatus(m.id, "CLOSED")}
+                              className="skeuo-btn-neutral rounded-lg px-2 py-1 text-[11px] font-semibold"
+                            >
+                              Close
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleToggleStatus(m.id, "OPEN")}
+                              className="skeuo-btn-neutral rounded-lg px-2 py-1 text-[11px] font-semibold"
+                            >
+                              Open
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleResolve(m.id, "YES")}
+                            className="skeuo-btn-yes rounded-lg px-2.5 py-1 text-[11px] font-bold"
+                          >
+                            Yes
+                          </button>
+                          <button
+                            onClick={() => handleResolve(m.id, "NO")}
+                            className="skeuo-btn-no rounded-lg px-2.5 py-1 text-[11px] font-bold"
+                          >
+                            No
+                          </button>
+                          <button
+                            onClick={() => handleResolve(m.id, "CANCELLED")}
+                            className="skeuo-btn-neutral rounded-lg px-2 py-1 text-[11px] font-semibold"
+                          >
+                            Refund
+                          </button>
+                        </>
+                      )}
+                      <button
+                        onClick={() => handleDeleteMarket(m.id, m.title)}
+                        title="Delete market"
+                        aria-label="Delete market"
+                        className="rounded-lg border border-slate-200 dark:border-zinc-800 p-1.5 text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-900 transition"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : deposits.length === 0 ? (
             <div className="p-10 text-center text-xs text-slate-500">
-              No markets in this view.
+              No deposit requests yet.
             </div>
           ) : (
             <div className="divide-y divide-slate-200/70 dark:divide-zinc-800">
-              {visibleMarkets.map((m) => (
+              {deposits.map((dep) => (
                 <div
-                  key={m.id}
-                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-200/30 dark:hover:bg-zinc-900/40 transition"
+                  key={dep.id}
+                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        {m.category}
-                      </span>
-                      <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                          m.status === "OPEN"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                            : m.status === "CLOSED"
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                            : "bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300"
-                        }`}
-                      >
-                        {m.status}
-                        {m.outcome ? ` · ${m.outcome}` : ""}
-                      </span>
-                      <span className="text-[11px] font-mono text-slate-500">
-                        {m.yesPercent}% Yes · {Math.round(m.volume_points)} pts · {m.traders_count} traders
-                      </span>
-                    </div>
-                    <Link
-                      href={`/markets/${m.id}`}
-                      className="block truncate text-xs sm:text-sm font-bold text-slate-900 hover:text-blue-600"
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImg(dep.screenshot_data)}
+                      className="shrink-0 rounded-lg border border-slate-200 dark:border-zinc-800 overflow-hidden hover:opacity-80"
                     >
-                      {m.title}
-                    </Link>
+                      <img
+                        src={dep.screenshot_data}
+                        alt="Deposit proof"
+                        className="h-12 w-12 object-cover"
+                      />
+                    </button>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-900">
+                          {dep.user_name} ({dep.user_phone})
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            dep.status === "APPROVED"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : dep.status === "REJECTED"
+                              ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                          }`}
+                        >
+                          {dep.status}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        {dep.method} · <strong>{dep.amount_etb} ETB</strong>
+                        {dep.reference_text ? ` · Ref: ${dep.reference_text}` : ""}
+                      </div>
+                    </div>
                   </div>
 
-                  {m.status !== "RESOLVED" && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {m.status === "OPEN" ? (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {dep.status === "PENDING" && (
+                      <>
                         <button
-                          onClick={() => handleToggleStatus(m.id, "CLOSED")}
-                          className="skeuo-btn-neutral rounded-lg px-2 py-1 text-[11px] font-semibold"
+                          onClick={() => handleReviewDeposit(dep.id, "APPROVED")}
+                          className="skeuo-btn-yes rounded-lg px-3 py-1.5 text-xs font-bold"
                         >
-                          Close
+                          Approve
                         </button>
-                      ) : (
                         <button
-                          onClick={() => handleToggleStatus(m.id, "OPEN")}
-                          className="skeuo-btn-neutral rounded-lg px-2 py-1 text-[11px] font-semibold"
+                          onClick={() => handleReviewDeposit(dep.id, "REJECTED")}
+                          className="skeuo-btn-no rounded-lg px-3 py-1.5 text-xs font-bold"
                         >
-                          Open
+                          Reject
                         </button>
-                      )}
-                      <button
-                        onClick={() => handleResolve(m.id, "YES")}
-                        className="skeuo-btn-yes rounded-lg px-2.5 py-1 text-[11px] font-bold"
-                      >
-                        Yes
-                      </button>
-                      <button
-                        onClick={() => handleResolve(m.id, "NO")}
-                        className="skeuo-btn-no rounded-lg px-2.5 py-1 text-[11px] font-bold"
-                      >
-                        No
-                      </button>
-                      <button
-                        onClick={() => handleResolve(m.id, "CANCELLED")}
-                        className="skeuo-btn-neutral rounded-lg px-2 py-1 text-[11px] font-semibold"
-                      >
-                        Refund
-                      </button>
-                    </div>
-                  )}
+                      </>
+                    )}
+                    <button
+                      onClick={() => handleDeleteDeposit(dep.id)}
+                      title="Delete deposit"
+                      aria-label="Delete deposit"
+                      className="rounded-lg border border-slate-200 dark:border-zinc-800 p-1.5 text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:hover:border-rose-900 transition"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
       </div>
+
+      {/* Screenshot Zoom Modal */}
+      {previewImg && (
+        <div
+          onClick={() => setPreviewImg(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 cursor-pointer"
+        >
+          <img
+            src={previewImg}
+            alt="Full payment screenshot"
+            className="max-h-[85vh] max-w-full rounded-xl shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

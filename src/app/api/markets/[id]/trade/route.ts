@@ -34,6 +34,9 @@ export async function POST(
 
     if (action === "BUY") {
       const pointsAmount = round2(amount);
+      if (pointsAmount < 50) {
+        return NextResponse.json({ error: "Minimum trade is 50 ETB." }, { status: 400 });
+      }
       const { data, error } = await supabase.rpc("delphi_execute_buy", {
         p_user_id: user.id,
         p_market_id: marketId,

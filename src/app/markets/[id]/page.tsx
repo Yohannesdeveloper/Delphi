@@ -45,7 +45,7 @@ export default function MarketDetailPage() {
 
   const [action, setAction] = useState<"BUY" | "SELL">("BUY");
   const [side, setSide] = useState<"YES" | "NO">("YES");
-  const [amountStr, setAmountStr] = useState("50");
+  const [amountStr, setAmountStr] = useState("500");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -125,8 +125,8 @@ export default function MarketDetailPage() {
       await loadMarket();
       setSuccessMsg(
         action === "BUY"
-          ? `Bought ${data.sharesAmount.toFixed(2)} ${side} shares for ${data.pointsAmount} pts.`
-          : `Sold ${data.sharesAmount.toFixed(2)} ${side} shares for ${data.pointsAmount} pts.`
+          ? `Bought ${data.sharesAmount.toFixed(2)} ${side} shares for ${data.pointsAmount} ETB.`
+          : `Sold ${data.sharesAmount.toFixed(2)} ${side} shares for ${data.pointsAmount} ETB.`
       );
     } catch {
       setError("Network error while placing trade.");
@@ -225,7 +225,7 @@ export default function MarketDetailPage() {
                 />
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500">
-                <span>{Math.round(market.volume_points).toLocaleString()} pts volume</span>
+                <span>{Math.round(market.volume_points).toLocaleString()} ETB volume</span>
                 <span>{market.traders_count} traders</span>
                 <span className="font-mono text-[11px]">
                   Liquidity: {Math.round(market.yes_pool + market.no_pool).toLocaleString()} shares
@@ -276,7 +276,7 @@ export default function MarketDetailPage() {
                         {pos.shares.toFixed(2)} shares
                       </span>
                       <span className="text-xs text-slate-500">
-                        Avg {(pos.avg_cost * 100).toFixed(1)}¢ · Cost {pos.total_cost.toFixed(1)} pts
+                        Avg {pos.avg_cost.toFixed(2)} ETB · Cost {pos.total_cost.toFixed(1)} ETB
                       </span>
                     </div>
                     {isOpen && (
@@ -329,7 +329,7 @@ export default function MarketDetailPage() {
                       </span>
                     </div>
                     <div className="text-right font-mono text-slate-600">
-                      {t.points_amount.toFixed(1)} pts @ {(t.price_per_share * 100).toFixed(0)}¢
+                      {t.points_amount.toFixed(1)} ETB @ {t.price_per_share.toFixed(2)} ETB
                     </div>
                   </div>
                 ))}
@@ -359,7 +359,7 @@ export default function MarketDetailPage() {
                     type="button"
                     onClick={() => {
                       setAction("BUY");
-                      setAmountStr("50");
+                      setAmountStr("500");
                       setError(null);
                       setSuccessMsg(null);
                     }}
@@ -401,7 +401,7 @@ export default function MarketDetailPage() {
                     }`}
                   >
                     <span>YES</span>
-                    <span>{market.yesPercent}¢</span>
+                    <span>{(market.yesPercent / 100).toFixed(2)} ETB</span>
                   </button>
                   <button
                     type="button"
@@ -413,15 +413,15 @@ export default function MarketDetailPage() {
                     }`}
                   >
                     <span>NO</span>
-                    <span>{market.noPercent}¢</span>
+                    <span>{(market.noPercent / 100).toFixed(2)} ETB</span>
                   </button>
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-                    <span>{action === "BUY" ? "Amount (Points)" : "Shares to Sell"}</span>
+                    <span>{action === "BUY" ? "Amount (ETB)" : "Shares to Sell"}</span>
                     {action === "BUY" && user && (
-                      <span>Bal: {user.points_balance.toLocaleString()} pts</span>
+                      <span>Bal: {user.points_balance.toLocaleString()} ETB</span>
                     )}
                     {action === "SELL" && (
                       <span>Owned: {activePosition ? activePosition.shares.toFixed(2) : "0"}</span>
@@ -429,7 +429,7 @@ export default function MarketDetailPage() {
                   </div>
                   <input
                     type="number"
-                    min={action === "BUY" ? 5 : 0.01}
+                    min={action === "BUY" ? 50 : 0.01}
                     step="any"
                     value={amountStr}
                     onChange={(e) => setAmountStr(e.target.value)}
@@ -437,7 +437,7 @@ export default function MarketDetailPage() {
                   />
                   {action === "BUY" && (
                     <div className="mt-2 flex gap-1.5">
-                      {[10, 25, 50, 100, 250].map((v) => (
+                      {[100, 250, 500, 1000, 2500].map((v) => (
                         <button
                           key={v}
                           type="button"
@@ -456,7 +456,7 @@ export default function MarketDetailPage() {
                     <div className="flex justify-between text-slate-600">
                       <span>Avg price</span>
                       <span className="font-mono font-medium text-slate-900">
-                        {(quote.data.avgPrice * 100).toFixed(1)}¢
+                        {quote.data.avgPrice.toFixed(2)} ETB
                       </span>
                     </div>
                     <div className="flex justify-between text-slate-600">
@@ -477,7 +477,7 @@ export default function MarketDetailPage() {
                     <div className="flex justify-between text-slate-600 pt-1 border-t border-slate-300/70">
                       <span>Max payout</span>
                       <span className="font-mono font-bold text-emerald-700">
-                        {quote.data.potentialPayout.toFixed(2)} pts
+                        {quote.data.potentialPayout.toFixed(2)} ETB
                       </span>
                     </div>
                   </div>
@@ -488,13 +488,13 @@ export default function MarketDetailPage() {
                     <div className="flex justify-between text-slate-600">
                       <span>Avg sell price</span>
                       <span className="font-mono font-medium text-slate-900">
-                        {(quote.data.avgPrice * 100).toFixed(1)}¢
+                        {quote.data.avgPrice.toFixed(2)} ETB
                       </span>
                     </div>
                     <div className="flex justify-between text-slate-600">
                       <span>You receive</span>
                       <span className="font-mono font-bold text-slate-900">
-                        {quote.data.pointsOut.toFixed(2)} pts
+                        {quote.data.pointsOut.toFixed(2)} ETB
                       </span>
                     </div>
                   </div>

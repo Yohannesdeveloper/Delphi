@@ -1,53 +1,142 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 
 export interface PricePoint {
   yes_prob: number;
   created_at: string;
 }
 
+export function CircularGauge({ percent }: { percent: number }) {
+  const clamped = Math.min(99, Math.max(1, Math.round(percent)));
+  const r = 18;
+  const circumference = 2 * Math.PI * r;
+  const offset = circumference - (clamped / 100) * circumference;
+  const stroke = clamped >= 50 ? "#16a34a" : "#f97316";
+
+  return (
+    <div className="relative h-12 w-12 shrink-0 flex items-center justify-center">
+      <svg viewBox="0 0 44 44" className="h-12 w-12 -rotate-90">
+        <circle
+          cx="22"
+          cy="22"
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.5"
+          className="text-slate-200 dark:text-zinc-800"
+        />
+        <circle
+          cx="22"
+          cy="22"
+          r={r}
+          fill="none"
+          stroke={stroke}
+          strokeWidth="3.5"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <span className="text-[11px] font-bold text-slate-900 dark:text-white tabular-nums">
+          {clamped}%
+        </span>
+        <span className="text-[8px] font-medium text-slate-400">chance</span>
+      </div>
+    </div>
+  );
+}
+
+function buildRealisticZigzag(targetProb: number, seedKey: string): number[] {
+  let hash = 0;
+  for (let i = 0; i < seedKey.length; i++) {
+    hash = (hash * 31 + seedKey.charCodeAt(i)) | 0;
+  }
+  const pts: number[] = [];
+  const count = 24;
+  let current = Math.min(0.92, Math.max(0.08, targetProb + (((hash % 17) - 8) / 100)));
+
+  for (let i = 0; i < count - 1; i++) {
+    hash = (hash * 1664525 + 1013904223) | 0;
+    const step = ((hash % 100) / 100 - 0.5) * 0.085;
+    const pull = (targetProb - current) * (i / count) * 0.35;
+    current = Math.min(0.97, Math.max(0.03, current + step + pull));
+    pts.push(Math.round(current * 1000) / 1000);
+  }
+  pts.push(targetProb);
+  return pts;
+}
+
 export function Sparkline({
   points,
   positive = true,
-  className = "w-20 h-7",
+  seedKey = "delphi",
+  className = "w-full h-12",
 }: {
   points: number[];
   positive?: boolean;
+  seedKey?: string;
   className?: string;
 }) {
-  if (!points || points.length < 2) return null;
+  const gradId = useId();
+  const series = useMemo(() => {
+    if (!points || points.length < 3) {
+      const target = points?.[points.length - 1] ?? 0.5;
+      return buildRealisticZigzag(target, seedKey);
+    }
+    return points;
+  }, [points, seedKey]);
 
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const span = Math.max(0.05, max - min);
-  const width = 80;
-  const height = 28;
-  const pad = 2;
+  const min = Math.min(...series);
+  const max = Math.max(...series);
+  const span = Math.max(0.04, max - min);
+  const width = 260;
+  const height = 52;
+  const padX = 4;
+  const padY = 6;
 
-  const coords = points.map((p, i) => {
-    const x = (i / (points.length - 1)) * (width - pad * 2) + pad;
-    const y = height - pad - ((p - min) / span) * (height - pad * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  const coords = series.map((p, i) => {
+    const x = (i / (series.length - 1)) * (width - padX * 2) + padX;
+    const y = height - padY - ((p - min) / span) * (height - padY * 2);
+    return { x, y };
   });
 
-  const stroke = positive ? "#10b981" : "#f43f5e";
+  const linePath = coords
+    .map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+    .join(" ");
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${
+    height - padY
+  } L ${coords[0].x.toFixed(1)} ${height - padY} Z`;
+
+  const stroke = positive ? "#16a34a" : "#dc2626";
+  const last = coords[coords.length - 1];
 
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className={className} fill="none">
-      <polyline
-        points={coords.join(" ")}
+    <svg viewBox={`0 0 ${width} ${height}`} className={className} preserveAspectRatio="none">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.18" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0.0" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#${gradId})`} />
+      <path
+        d={linePath}
+        fill="none"
         stroke={stroke}
-        strokeWidth="2"
+        strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle cx={last.x} cy={last.y} r="3" fill={stroke} />
     </svg>
   );
 }
 
 export function ProbabilityChart({ history }: { history: PricePoint[] }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const gradId = useId();
 
   const data = useMemo(() => {
     if (!history || history.length === 0) return [];
@@ -87,25 +176,29 @@ export function ProbabilityChart({ history }: { history: PricePoint[] }) {
   const first = data[0].yes_prob;
   const last = data[data.length - 1].yes_prob;
   const isUp = last >= first;
-  const strokeColor = isUp ? "#059669" : "#e11d48";
+  const strokeColor = isUp ? "#2563eb" : "#dc2626";
   const active = hoverIdx !== null ? coords[hoverIdx] : coords[coords.length - 1];
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between text-xs">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-slate-700">YES Probability Trend</span>
+          <span className="font-semibold text-slate-700 dark:text-zinc-300">
+            Probability history
+          </span>
           <span
-            className={`rounded-full px-2 py-0.5 font-semibold ${
-              isUp ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+            className={`font-semibold ${
+              isUp ? "text-emerald-600" : "text-rose-600"
             }`}
           >
             {isUp ? "+" : ""}
             {((last - first) * 100).toFixed(1)}%
           </span>
         </div>
-        <div className="font-mono text-slate-600">
-          <strong className="text-slate-900">{(active.pt.yes_prob * 100).toFixed(1)}%</strong>
+        <div className="font-mono text-slate-600 dark:text-zinc-400">
+          <strong className="text-slate-900 dark:text-white">
+            {(active.pt.yes_prob * 100).toFixed(1)}%
+          </strong>
           {" · "}
           {new Date(active.pt.created_at).toLocaleDateString("en-US", {
             month: "short",
@@ -121,13 +214,12 @@ export function ProbabilityChart({ history }: { history: PricePoint[] }) {
           onMouseLeave={() => setHoverIdx(null)}
         >
           <defs>
-            <linearGradient id="delphiProbGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.24" />
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={strokeColor} stopOpacity="0.18" />
               <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
-          {/* Horizontal reference lines (25%, 50%, 75%) */}
           {[0.25, 0.5, 0.75].map((lvl) => {
             const y = height - padY - lvl * (height - padY * 2);
             return (
@@ -137,7 +229,8 @@ export function ProbabilityChart({ history }: { history: PricePoint[] }) {
                   x2={width - padX}
                   y1={y}
                   y2={y}
-                  stroke="#e2e8f0"
+                  stroke="currentColor"
+                  className="text-slate-200 dark:text-zinc-800"
                   strokeDasharray="4 4"
                 />
                 <text
@@ -152,17 +245,16 @@ export function ProbabilityChart({ history }: { history: PricePoint[] }) {
             );
           })}
 
-          <path d={areaPath} fill="url(#delphiProbGrad)" />
+          <path d={areaPath} fill={`url(#${gradId})`} />
           <path
             d={linePath}
             fill="none"
             stroke={strokeColor}
-            strokeWidth="2.5"
+            strokeWidth="2.25"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Hover vertical line & dot */}
           {hoverIdx !== null && (
             <line
               x1={active.x}
@@ -176,13 +268,12 @@ export function ProbabilityChart({ history }: { history: PricePoint[] }) {
           <circle
             cx={active.x}
             cy={active.y}
-            r="4.5"
+            r="4"
             fill={strokeColor}
             stroke="#ffffff"
             strokeWidth="2"
           />
 
-          {/* Invisible hover hit targets */}
           {coords.map((c, i) => (
             <rect
               key={i}

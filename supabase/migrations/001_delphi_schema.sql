@@ -5,7 +5,7 @@ create table if not exists public.users (
   phone text unique not null,
   display_name text not null,
   role text not null default 'user' check (role in ('user', 'admin')),
-  points_balance double precision not null default 1000.0,
+  points_balance double precision not null default 0.0,
   created_at timestamptz not null default now()
 );
 

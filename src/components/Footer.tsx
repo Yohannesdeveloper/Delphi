@@ -10,7 +10,7 @@ export function Footer() {
               DELPHI
             </div>
             <p className="text-xs text-slate-600 dark:text-zinc-400">
-              Prediction market for Ethiopia. Trade YES/NO positions using points.
+              Prediction market for Ethiopia. Trade YES/NO positions in ETB.
             </p>
           </div>
 

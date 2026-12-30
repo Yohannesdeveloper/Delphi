@@ -1,3 +1,4 @@
+import https from "node:https";
 import { getSupabaseAdmin } from "./supabase";
 
 function getBotConfig() {
@@ -15,23 +16,73 @@ export function getTelegramBotUsername(): string | undefined {
   return getBotConfig().username;
 }
 
+/**
+ * Forces IPv4 (`family: 4`) via node:https so Node fetch() never hangs on IPv6
+ * (`UND_ERR_CONNECT_TIMEOUT`) when calling api.telegram.org.
+ */
+function telegramRequest<T = Record<string, unknown>>(
+  path: string,
+  payload?: Record<string, unknown>
+): Promise<{ status: number; data: T }> {
+  return new Promise((resolve, reject) => {
+    const bodyStr = payload ? JSON.stringify(payload) : undefined;
+    const req = https.request(
+      `https://api.telegram.org${path}`,
+      {
+        method: payload ? "POST" : "GET",
+        family: 4,
+        timeout: 12000,
+        headers: bodyStr
+          ? {
+              "Content-Type": "application/json",
+              "Content-Length": Buffer.byteLength(bodyStr),
+            }
+          : undefined,
+      },
+      (res) => {
+        let raw = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          raw += chunk;
+        });
+        res.on("end", () => {
+          try {
+            const parsed = JSON.parse(raw) as T;
+            resolve({ status: res.statusCode ?? 500, data: parsed });
+          } catch {
+            resolve({ status: res.statusCode ?? 500, data: {} as T });
+          }
+        });
+      }
+    );
+
+    req.on("timeout", () => {
+      req.destroy(new Error("Telegram API request timed out"));
+    });
+    req.on("error", reject);
+
+    if (bodyStr) {
+      req.write(bodyStr);
+    }
+    req.end();
+  });
+}
+
 export async function sendTelegramMessage(chatId: string, text: string): Promise<void> {
   const { token } = getBotConfig();
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not configured");
 
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text,
-      parse_mode: "HTML",
-    }),
+  const { status, data } = await telegramRequest<{
+    ok?: boolean;
+    description?: string;
+  }>(`/bot${token}/sendMessage`, {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
   });
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data?.ok) {
-    throw new Error(data?.description || `Telegram sendMessage failed (${res.status})`);
+  if (status < 200 || status >= 300 || !data?.ok) {
+    throw new Error(data?.description || `Telegram sendMessage failed (${status})`);
   }
 }
 
@@ -60,13 +111,23 @@ export async function syncTelegramUpdates(): Promise<void> {
 
   const offset = offsetRow ? Number(offsetRow.value) : 0;
 
-  const url = `https://api.telegram.org/bot${token}/getUpdates?timeout=0&limit=50${
+  const path = `/bot${token}/getUpdates?timeout=0&limit=50${
     offset > 0 ? `&offset=${offset}` : ""
   }`;
 
-  const res = await fetch(url, { cache: "no-store" });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data?.ok || !Array.isArray(data.result)) {
+  const { status, data } = await telegramRequest<{
+    ok?: boolean;
+    result?: Array<{
+      update_id?: number;
+      message?: {
+        text?: string;
+        chat?: { id?: number | string };
+        from?: { username?: string };
+      };
+    }>;
+  }>(path);
+
+  if (status < 200 || status >= 300 || !data?.ok || !Array.isArray(data.result)) {
     return;
   }
 

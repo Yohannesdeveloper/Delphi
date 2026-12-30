@@ -7,7 +7,7 @@ import {
 } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
-const WELCOME_BONUS_POINTS = 1000;
+const WELCOME_BONUS_POINTS = 0;
 const MAX_OTP_ATTEMPTS = 5;
 
 function hashOtp(code: string): string {
@@ -120,16 +120,18 @@ export async function POST(req: NextRequest) {
         throw new Error(userErr?.message || "Failed to create user");
       }
 
-      await supabase.from("wallet_transactions").insert({
-        id: generateId("wtx"),
-        user_id: userId,
-        type: "WELCOME_BONUS",
-        amount: WELCOME_BONUS_POINTS,
-        balance_after: WELCOME_BONUS_POINTS,
-        reference_id: null,
-        note: "New account welcome bonus",
-        created_at: nowIso,
-      });
+      if (WELCOME_BONUS_POINTS > 0) {
+        await supabase.from("wallet_transactions").insert({
+          id: generateId("wtx"),
+          user_id: userId,
+          type: "WELCOME_BONUS",
+          amount: WELCOME_BONUS_POINTS,
+          balance_after: WELCOME_BONUS_POINTS,
+          reference_id: null,
+          note: "New account welcome bonus",
+          created_at: nowIso,
+        });
+      }
 
       user = insertedUser;
     }

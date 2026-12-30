@@ -139,3 +139,29 @@ export async function PATCH(
     );
   }
 }
+
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getSessionUser();
+    if (!user || user.role !== "admin") {
+      return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    }
+
+    const { id } = await context.params;
+    const supabase = getSupabaseAdmin();
+
+    const { error } = await supabase.from("markets").delete().eq("id", id);
+    if (error) throw error;
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("DELETE /api/markets/[id] error:", err);
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Failed to delete market" },
+      { status: 500 }
+    );
+  }
+}

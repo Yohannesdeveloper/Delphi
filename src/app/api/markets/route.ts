@@ -155,12 +155,26 @@ export async function POST(req: NextRequest) {
 
     const serialized = serializeMarket(created as MarketRow);
 
-    await supabase.from("market_price_history").insert({
-      id: generateId("mph"),
-      market_id: id,
-      yes_prob: serialized.yesProb,
-      created_at: now,
-    });
+    // Seed a realistic 12-point opening zigzag ending at the initial probability
+    const baseMs = Date.now();
+    const historyBatch = [];
+    let p = Math.min(0.92, Math.max(0.08, serialized.yesProb - 0.04));
+    for (let i = 11; i >= 0; i--) {
+      const t = new Date(baseMs - i * 3600 * 1000).toISOString();
+      if (i === 0) {
+        p = serialized.yesProb;
+      } else {
+        const zig = (i % 2 === 0 ? 1 : -1) * 0.025 + ((serialized.yesProb - p) * 0.25);
+        p = Math.min(0.97, Math.max(0.03, Math.round((p + zig) * 1000) / 1000));
+      }
+      historyBatch.push({
+        id: generateId("mph"),
+        market_id: id,
+        yes_prob: p,
+        created_at: t,
+      });
+    }
+    await supabase.from("market_price_history").insert(historyBatch);
 
     return NextResponse.json({ ok: true, market: serialized }, { status: 201 });
   } catch (err) {

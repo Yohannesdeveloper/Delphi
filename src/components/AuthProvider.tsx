@@ -265,7 +265,7 @@ function AuthModal({
                   />
                 </div>
                 <p className="mt-2 text-xs text-slate-500 dark:text-zinc-400">
-                  New accounts start with 1,000 points.
+                  Top up via Telebirr or CBE after signing in to start trading.
                 </p>
               </div>
 

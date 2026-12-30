@@ -1,15 +1,18 @@
 "use client";
 
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Moon, Sun, TrendingUp, Trophy, Wallet } from "lucide-react";
+import { LogOut, Moon, Plus, Sun, TrendingUp, Trophy, Wallet } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 import { useTheme } from "./ThemeProvider";
+import { TopUpModal } from "./TopUpModal";
 
 export function Navbar() {
   const pathname = usePathname();
   const { user, loading, openAuthModal, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const [topUpOpen, setTopUpOpen] = useState(false);
 
   const navItems = [
     { href: "/", label: "Markets", icon: TrendingUp },
@@ -19,19 +22,21 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/50 dark:border-white/10 bg-[#e4ebf5]/95 dark:bg-black/95 shadow-[0_6px_16px_rgba(163,177,198,0.4)] dark:shadow-[0_6px_20px_rgba(0,0,0,0.9)] backdrop-blur-md transition-colors">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-8">
-            <Link href="/" className="flex items-center gap-2">
-              <span className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
-                DELPHI
-              </span>
-              <span className="rounded border border-slate-300/80 bg-slate-200/70 dark:border-zinc-800 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400">
-                ET
+      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-black/95 backdrop-blur-md transition-colors">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 gap-4">
+          <div className="flex items-center gap-6">
+            <Link href="/" className="flex items-center gap-2 shrink-0">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-sm">
+                D
+              </div>
+              <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                Delphi<span className="text-blue-600">.</span>
               </span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1 rounded-xl skeuo-well p-1">
+            <div className="hidden md:block h-5 w-px bg-slate-200 dark:bg-zinc-800" />
+
+            <nav className="hidden md:flex items-center gap-5">
               {navItems.map((item) => {
                 const active =
                   item.href === "/"
@@ -41,10 +46,10 @@ export function Navbar() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                    className={`text-sm font-medium transition ${
                       active
-                        ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-xs"
-                        : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                        ? "text-slate-900 dark:text-white font-semibold"
+                        : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     {item.label}
@@ -59,7 +64,7 @@ export function Navbar() {
               onClick={toggleTheme}
               title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
               aria-label="Toggle color theme"
-              className="skeuo-btn-neutral rounded-xl p-2 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white"
+              className="rounded-lg border border-slate-200 dark:border-zinc-800 p-2 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900 transition"
             >
               {theme === "dark" ? (
                 <Sun className="h-4 w-4" />
@@ -69,26 +74,37 @@ export function Navbar() {
             </button>
 
             {loading ? (
-              <div className="h-9 w-24 animate-pulse rounded-xl bg-slate-200 dark:bg-zinc-800" />
+              <div className="h-9 w-28 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-900" />
             ) : user ? (
               <>
                 <Link
                   href="/portfolio"
-                  className="skeuo-gold-pill rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-300 hover:brightness-105 transition"
+                  className="hidden sm:flex flex-col items-end leading-tight px-2"
                 >
-                  {user.points_balance.toLocaleString(undefined, {
-                    maximumFractionDigits: 0,
-                  })}{" "}
-                  pts
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-zinc-400">
+                    Balance
+                  </span>
+                  <span className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                    {user.points_balance.toLocaleString(undefined, {
+                      maximumFractionDigits: 2,
+                    })}{" "}
+                    ETB
+                  </span>
                 </Link>
-                <span className="hidden sm:inline-block rounded-xl skeuo-well px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-zinc-200">
-                  {user.display_name}
-                </span>
+
+                <button
+                  onClick={() => setTopUpOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-2 text-xs sm:text-sm font-semibold text-white transition"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Top Up
+                </button>
+
                 <button
                   onClick={logout}
                   title="Sign out"
                   aria-label="Sign out"
-                  className="skeuo-btn-neutral rounded-xl p-2 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white"
+                  className="rounded-lg border border-slate-200 dark:border-zinc-800 p-2 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900 transition"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -96,9 +112,9 @@ export function Navbar() {
             ) : (
               <button
                 onClick={openAuthModal}
-                className="skeuo-btn-primary rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-white"
+                className="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition"
               >
-                Sign In
+                Get started ↗
               </button>
             )}
           </div>
@@ -106,7 +122,7 @@ export function Navbar() {
       </header>
 
       {/* Mobile bottom navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden border-t border-slate-300 dark:border-zinc-800 bg-white/95 dark:bg-black/95 backdrop-blur-md">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden border-t border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-black/95 backdrop-blur-md">
         {navItems.map((item) => {
           const active =
             item.href === "/"
@@ -117,7 +133,7 @@ export function Navbar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-bold ${
+              className={`flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold ${
                 active ? "text-blue-600 dark:text-blue-400" : "text-slate-500 dark:text-zinc-400"
               }`}
             >
@@ -127,6 +143,8 @@ export function Navbar() {
           );
         })}
       </nav>
+
+      {topUpOpen && <TopUpModal onClose={() => setTopUpOpen(false)} />}
     </>
   );
 }
