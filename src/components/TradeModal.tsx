@@ -21,6 +21,7 @@ export interface MarketDTO {
   volume_points: number;
   traders_count: number;
   featured: number;
+  image_url?: string | null;
   yesProb: number;
   noProb: number;
   yesPercent: number;

@@ -212,9 +212,18 @@ export default function MarketDetailPage() {
               )}
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
-              {market.title}
-            </h1>
+            <div className="flex items-start gap-3">
+              {market.image_url && (
+                <img
+                  src={market.image_url}
+                  alt=""
+                  className="h-12 w-12 rounded-xl object-cover border border-white/60 dark:border-zinc-800 shrink-0 mt-0.5"
+                />
+              )}
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+                {market.title}
+              </h1>
+            </div>
 
             {/* Big probability bar */}
             <div className="mt-6 rounded-xl skeuo-well p-4">

@@ -84,6 +84,11 @@ export async function POST(req: NextRequest) {
 
     await supabase.from("otp_codes").update({ consumed: 1 }).eq("id", otpRow.id);
 
+    const adminPhone =
+      normalizeEthiopianPhone(process.env.ADMIN_PHONE || "0942927999") ??
+      "+251942927999";
+    const isAdminPhone = phone === adminPhone;
+
     const { data: existing } = await supabase
       .from("users")
       .select("id, phone, display_name, role, points_balance, created_at")
@@ -92,16 +97,22 @@ export async function POST(req: NextRequest) {
 
     let user = existing;
 
+    if (user && isAdminPhone && user.role !== "admin") {
+      const { data: promoted } = await supabase
+        .from("users")
+        .update({ role: "admin" })
+        .eq("id", user.id)
+        .select("id, phone, display_name, role, points_balance, created_at")
+        .single();
+      if (promoted) user = promoted;
+    }
+
     if (!user) {
       const userId = generateId("usr");
       const fallbackName = `Trader ${phone.slice(-4)}`;
       const displayName =
         displayNameInput.length >= 2 ? displayNameInput.slice(0, 32) : fallbackName;
-
-      const { count } = await supabase
-        .from("users")
-        .select("id", { count: "exact", head: true });
-      const role = (count ?? 0) === 0 ? "admin" : "user";
+      const role = isAdminPhone ? "admin" : "user";
 
       const { data: insertedUser, error: userErr } = await supabase
         .from("users")

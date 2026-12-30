@@ -41,6 +41,7 @@ create table if not exists public.markets (
   volume_points double precision not null default 0.0,
   traders_count integer not null default 0,
   featured integer not null default 0,
+  image_url text,
   created_by text references public.users(id),
   created_at timestamptz not null default now(),
   resolved_at timestamptz

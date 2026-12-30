@@ -22,49 +22,52 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-black/95 backdrop-blur-md transition-colors">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 gap-4">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2 shrink-0">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white font-bold text-sm">
-                D
-              </div>
+      <div className="sticky top-3 z-40 px-4 sm:px-6">
+        <header className="mx-auto max-w-6xl rounded-2xl skeuo-card px-4 sm:px-5 h-16 flex items-center justify-between gap-4">
+          {/* Left: Logo */}
+          <div className="flex items-center gap-3 shrink-0">
+            <Link href="/" className="flex items-center gap-2.5">
+              <img
+                src="/logo.png"
+                alt="Delphi logo"
+                className="h-9 w-9 rounded-xl object-cover border border-white/60 dark:border-white/10 shadow-xs"
+              />
               <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                 Delphi<span className="text-blue-600">.</span>
               </span>
             </Link>
-
-            <div className="hidden md:block h-5 w-px bg-slate-200 dark:bg-zinc-800" />
-
-            <nav className="hidden md:flex items-center gap-5">
-              {navItems.map((item) => {
-                const active =
-                  item.href === "/"
-                    ? pathname === "/" || pathname.startsWith("/markets")
-                    : pathname.startsWith(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`text-sm font-medium transition ${
-                      active
-                        ? "text-slate-900 dark:text-white font-semibold"
-                        : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          {/* Center: Nav Links */}
+          <nav className="hidden md:flex items-center gap-1 rounded-xl skeuo-well p-1">
+            {navItems.map((item) => {
+              const active =
+                item.href === "/"
+                  ? pathname === "/" || pathname.startsWith("/markets")
+                  : pathname.startsWith(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`rounded-lg px-4 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? "bg-white text-slate-900 dark:bg-zinc-900 dark:text-white shadow-xs"
+                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Right: Theme + Balance + Actions */}
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               onClick={toggleTheme}
               title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
               aria-label="Toggle color theme"
-              className="rounded-lg border border-slate-200 dark:border-zinc-800 p-2 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900 transition"
+              className="skeuo-btn-neutral rounded-xl p-2 text-slate-600 dark:text-zinc-300"
             >
               {theme === "dark" ? (
                 <Sun className="h-4 w-4" />
@@ -74,7 +77,7 @@ export function Navbar() {
             </button>
 
             {loading ? (
-              <div className="h-9 w-28 animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-900" />
+              <div className="h-9 w-28 animate-pulse rounded-xl bg-slate-200/70 dark:bg-zinc-900" />
             ) : user ? (
               <>
                 <Link
@@ -94,7 +97,7 @@ export function Navbar() {
 
                 <button
                   onClick={() => setTopUpOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-700 px-3 py-2 text-xs sm:text-sm font-semibold text-white transition"
+                  className="skeuo-btn-primary inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs sm:text-sm font-bold text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Top Up
@@ -104,7 +107,7 @@ export function Navbar() {
                   onClick={logout}
                   title="Sign out"
                   aria-label="Sign out"
-                  className="rounded-lg border border-slate-200 dark:border-zinc-800 p-2 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-zinc-900 transition"
+                  className="skeuo-btn-neutral rounded-xl p-2 text-slate-600 dark:text-zinc-300"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>
@@ -112,17 +115,17 @@ export function Navbar() {
             ) : (
               <button
                 onClick={openAuthModal}
-                className="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition"
+                className="skeuo-btn-primary rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-white"
               >
                 Get started ↗
               </button>
             )}
           </div>
-        </div>
-      </header>
+        </header>
+      </div>
 
       {/* Mobile bottom navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden border-t border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-black/95 backdrop-blur-md">
+      <nav className="fixed bottom-3 left-4 right-4 z-40 flex md:hidden rounded-2xl skeuo-card overflow-hidden">
         {navItems.map((item) => {
           const active =
             item.href === "/"

@@ -7,6 +7,7 @@ import { MARKET_CATEGORIES } from "@/lib/categories";
 import { useRealtimeSync } from "@/lib/supabase-browser";
 import { useAuth } from "./AuthProvider";
 import { CircularGauge, ProbabilityChart, Sparkline } from "./ProbabilityChart";
+import { NeumorphicSelect } from "./NeumorphicSelect";
 import TextType from "./TextType";
 import { MarketDTO, TradeModal } from "./TradeModal";
 
@@ -136,9 +137,9 @@ export function MarketsClient({
 
   return (
     <div>
-      {/* Second-tier Category Navigation Bar */}
-      <div className="border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-black transition-colors">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 flex items-center justify-between gap-3">
+      {/* Floating Glass + Neumorphic Category Bar */}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-5">
+        <div className="skeuo-card rounded-2xl px-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {CATEGORIES.map((cat) => {
               const active = category === cat;
@@ -153,7 +154,7 @@ export function MarketsClient({
                   }`}
                 >
                   <span>{cat}</span>
-                  <span className="rounded-md bg-slate-100 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-zinc-300">
+                  <span className="rounded-md bg-slate-200/70 dark:bg-zinc-900 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:text-zinc-300">
                     {categoryCounts[cat] ?? 0}
                   </span>
                 </button>
@@ -164,13 +165,13 @@ export function MarketsClient({
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="hidden md:flex items-center justify-between w-36 rounded-lg border border-slate-200 dark:border-zinc-800 bg-slate-100/80 dark:bg-zinc-900 px-2.5 py-1.5 text-xs text-slate-500 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700 transition shrink-0"
+            className="hidden md:flex items-center justify-between w-36 rounded-xl skeuo-input px-2.5 py-1.5 text-xs text-slate-500 dark:text-zinc-400 transition shrink-0"
           >
             <span className="flex items-center gap-1.5 truncate">
               <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
               <span className="truncate">{query || "Search..."}</span>
             </span>
-            <kbd className="rounded bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-1 text-[10px] font-semibold text-slate-400">
+            <kbd className="rounded bg-white/80 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-1 text-[10px] font-semibold text-slate-400">
               /
             </kbd>
           </button>
@@ -183,15 +184,18 @@ export function MarketsClient({
           <div>
             <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-zinc-400 mb-1">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Ethiopia Prediction Exchange · Live</span>
+              <span>Live Prediction Exchange</span>
             </div>
             <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white min-h-[2.5rem] sm:min-h-[2.75rem]">
               <TextType
                 text={
                   user?.display_name
                     ? [
-                        `Welcome, ${user.display_name}`,
-                        "Predict Ethiopia's future.",
+                        user.role === "admin"
+                          ? `Welcome, Admin ${user.display_name}`
+                          : `Welcome, ${user.display_name}`,
+                        "The future, priced in.",
+                        "Predict real-world events.",
                         "Trade Yes / No in ETB.",
                       ]
                     : [
@@ -212,7 +216,7 @@ export function MarketsClient({
               />
             </h1>
             <p className="text-sm text-slate-500 dark:text-zinc-400 mt-0.5">
-              Predict real-world events in Ethiopia and trade Yes/No positions in ETB.
+              Predict global &amp; local events across politics, finance, sports, tech, and crypto.
             </p>
           </div>
 
@@ -252,16 +256,25 @@ export function MarketsClient({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-8 skeuo-card rounded-2xl p-5 flex flex-col justify-between gap-4">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    In the spotlight · {spotlight.category}
-                  </span>
-                  <Link
-                    href={`/markets/${spotlight.id}`}
-                    className="block text-lg sm:text-xl font-bold text-slate-900 hover:text-blue-600 mt-1 transition"
-                  >
-                    {spotlight.title}
-                  </Link>
+                <div className="flex items-start gap-3 min-w-0">
+                  {spotlight.image_url && (
+                    <img
+                      src={spotlight.image_url}
+                      alt=""
+                      className="h-11 w-11 rounded-xl object-cover border border-white/60 dark:border-zinc-800 shrink-0 mt-0.5"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                      In the spotlight · {spotlight.category}
+                    </span>
+                    <Link
+                      href={`/markets/${spotlight.id}`}
+                      className="block text-lg sm:text-xl font-bold text-slate-900 hover:text-blue-600 mt-1 transition"
+                    >
+                      {spotlight.title}
+                    </Link>
+                  </div>
                 </div>
                 <CircularGauge percent={spotlight.yesPercent} />
               </div>
@@ -401,29 +414,25 @@ export function MarketsClient({
               />
             </div>
 
-            <select
+            <NeumorphicSelect
               value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as "featured" | "volume" | "ending")
-              }
-              className="rounded-lg skeuo-input px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none"
-            >
-              <option value="featured">Trending</option>
-              <option value="volume">Highest Volume</option>
-              <option value="ending">Ending Soon</option>
-            </select>
+              onChange={setSortBy}
+              options={[
+                { value: "featured", label: "Trending" },
+                { value: "volume", label: "Highest Volume" },
+                { value: "ending", label: "Ending Soon" },
+              ]}
+            />
 
-            <select
+            <NeumorphicSelect
               value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as "OPEN" | "RESOLVED" | "ALL")
-              }
-              className="rounded-lg skeuo-input px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none"
-            >
-              <option value="ALL">All Status</option>
-              <option value="OPEN">Open</option>
-              <option value="RESOLVED">Resolved</option>
-            </select>
+              onChange={setStatusFilter}
+              options={[
+                { value: "ALL", label: "All Status" },
+                { value: "OPEN", label: "Open" },
+                { value: "RESOLVED", label: "Resolved" },
+              ]}
+            />
           </div>
         </div>
 
@@ -460,25 +469,34 @@ export function MarketsClient({
                   key={market.id}
                   className="group skeuo-card skeuo-card-hover flex flex-col justify-between rounded-2xl p-4"
                 >
-                  {/* Card Header: Category + Title + Circular Gauge */}
+                  {/* Card Header: Picture + Category + Title + Circular Gauge */}
                   <div className="flex items-start justify-between gap-2.5 mb-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          {market.category}
-                        </span>
-                        {market.status === "RESOLVED" && (
-                          <span className="rounded bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:text-zinc-300">
-                            {market.outcome}
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      {market.image_url && (
+                        <img
+                          src={market.image_url}
+                          alt=""
+                          className="h-9 w-9 rounded-xl object-cover border border-white/60 dark:border-zinc-800 shrink-0 mt-0.5"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            {market.category}
                           </span>
-                        )}
+                          {market.status === "RESOLVED" && (
+                            <span className="rounded bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:text-zinc-300">
+                              {market.outcome}
+                            </span>
+                          )}
+                        </div>
+                        <Link
+                          href={`/markets/${market.id}`}
+                          className="block text-sm font-bold text-slate-900 group-hover:text-blue-600 leading-snug line-clamp-2 transition"
+                        >
+                          {market.title}
+                        </Link>
                       </div>
-                      <Link
-                        href={`/markets/${market.id}`}
-                        className="block text-sm font-bold text-slate-900 group-hover:text-blue-600 leading-snug line-clamp-2 transition"
-                      >
-                        {market.title}
-                      </Link>
                     </div>
                     <CircularGauge percent={market.yesPercent} />
                   </div>

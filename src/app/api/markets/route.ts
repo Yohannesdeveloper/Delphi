@@ -18,6 +18,7 @@ export interface MarketRow {
   volume_points: number;
   traders_count: number;
   featured: number;
+  image_url: string | null;
   created_by: string | null;
   created_at: string;
   resolved_at: string | null;
@@ -122,6 +123,15 @@ export async function POST(req: NextRequest) {
     const closesAt = String(body?.closesAt ?? "").trim();
     const initialYesPercent = Number(body?.initialYesPercent ?? 50);
     const featured = body?.featured ? 1 : 0;
+    const rawImage = typeof body?.imageUrl === "string" ? body.imageUrl.trim() : "";
+    const imageUrl =
+      rawImage &&
+      (rawImage.startsWith("data:image/") ||
+        rawImage.startsWith("https://") ||
+        rawImage.startsWith("http://")) &&
+      rawImage.length <= 500_000
+        ? rawImage
+        : null;
 
     if (title.length < 10) {
       return NextResponse.json({ error: "Title must be at least 10 characters." }, { status: 400 });
@@ -168,6 +178,7 @@ export async function POST(req: NextRequest) {
         volume_points: 0,
         traders_count: 0,
         featured,
+        ...(imageUrl ? { image_url: imageUrl } : {}),
         created_by: user.id,
         created_at: now,
       })

@@ -6,6 +6,7 @@ import { Trash2 } from "lucide-react";
 import { MARKET_CATEGORIES } from "@/lib/categories";
 import { useRealtimeSync } from "@/lib/supabase-browser";
 import { useAuth } from "@/components/AuthProvider";
+import { NeumorphicSelect } from "@/components/NeumorphicSelect";
 import { MarketDTO } from "@/components/TradeModal";
 
 const CATEGORIES = MARKET_CATEGORIES;
@@ -42,7 +43,32 @@ export default function AdminPage() {
   const [closesAt, setClosesAt] = useState("2027-06-30T20:59");
   const [initialYesPercent, setInitialYesPercent] = useState(50);
   const [featured, setFeatured] = useState(true);
+  const [imageUrl, setImageUrl] = useState("");
   const [creating, setCreating] = useState(false);
+
+  function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        setImageUrl(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
 
   const loadData = useCallback(async () => {
     try {
@@ -107,6 +133,7 @@ export default function AdminPage() {
           closesAt: new Date(closesAt).toISOString(),
           initialYesPercent,
           featured,
+          imageUrl: imageUrl.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -117,6 +144,7 @@ export default function AdminPage() {
       setTitle("");
       setDescription("");
       setResolutionSource("");
+      setImageUrl("");
       setNotice(`Published: "${data.market.title}"`);
       await loadData();
     } catch {
@@ -236,7 +264,7 @@ export default function AdminPage() {
       <div className="skeuo-card rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-lg font-bold text-slate-900">
-            {user?.display_name ? `Welcome, ${user.display_name}` : "Admin Console"}
+            {user?.display_name ? `Welcome, Admin ${user.display_name}` : "Admin Console"}
           </h1>
           <p className="text-xs text-slate-500">Manage markets, approve deposits, and settle outcomes</p>
         </div>
@@ -315,17 +343,12 @@ export default function AdminPage() {
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 Category
               </label>
-              <select
+              <NeumorphicSelect
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl skeuo-input px-2.5 py-1.5 text-xs font-semibold outline-none"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                onChange={setCategory}
+                className="w-full"
+                options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
             </div>
             <div>
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
@@ -367,6 +390,46 @@ export default function AdminPage() {
                 className="w-full rounded-xl skeuo-input px-2 py-1.5 text-[11px] font-medium outline-none"
                 required
               />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+              Post Picture (optional)
+            </label>
+            <div className="flex items-center gap-2">
+              {imageUrl && (
+                <img
+                  src={imageUrl}
+                  alt="Post preview"
+                  className="h-9 w-9 rounded-xl object-cover border border-white/60 dark:border-zinc-800 shrink-0"
+                />
+              )}
+              <input
+                type="text"
+                placeholder="Paste image URL or upload →"
+                value={imageUrl.startsWith("data:") ? "Uploaded image ready" : imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                className="w-full rounded-xl skeuo-input px-2.5 py-1.5 text-xs font-medium outline-none"
+              />
+              <label className="skeuo-btn-neutral shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer">
+                Upload
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
+              </label>
+              {imageUrl && (
+                <button
+                  type="button"
+                  onClick={() => setImageUrl("")}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-rose-600"
+                >
+                  Clear
+                </button>
+              )}
             </div>
           </div>
 

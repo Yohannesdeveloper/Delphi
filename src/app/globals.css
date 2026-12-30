@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f8fafc;
+  --background: #e6ecf5;
   --foreground: #0f172a;
 }
 
@@ -14,11 +14,17 @@ html.dark {
 body {
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(37, 99, 235, 0.08), transparent),
-    radial-gradient(ellipse 60% 40% at 85% 0%, rgba(16, 185, 129, 0.06), transparent);
+    radial-gradient(ellipse 80% 50% at 15% -5%, rgba(37, 99, 235, 0.12), transparent),
+    radial-gradient(ellipse 60% 40% at 88% 5%, rgba(16, 185, 129, 0.09), transparent);
   color: var(--foreground);
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html.dark body {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% -5%, rgba(37, 99, 235, 0.18), transparent),
+    radial-gradient(ellipse 60% 40% at 88% 5%, rgba(16, 185, 129, 0.12), transparent);
 }
 
 .font-display {
@@ -26,20 +32,18 @@ body {
   letter-spacing: -0.03em;
 }
 
-html.dark body {
-  background-image:
-    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(37, 99, 235, 0.14), transparent),
-    radial-gradient(ellipse 60% 40% at 85% 0%, rgba(16, 185, 129, 0.09), transparent);
-}
-
-/* Crisp Layered Card Surfaces */
-.skeuo-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+/* Hybrid Glassmorphism + Soft Neumorphism Containers */
+.skeuo-card,
+.skeuo-dark-console {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 1.25rem;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 8px 24px -12px rgba(15, 23, 42, 0.08);
+    -7px -7px 16px rgba(255, 255, 255, 0.85),
+    8px 8px 20px rgba(163, 177, 198, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .skeuo-card-hover {
@@ -50,127 +54,196 @@ html.dark body {
 
 .skeuo-card-hover:hover {
   transform: translateY(-3px);
-  border-color: #93c5fd;
+  border-color: rgba(147, 197, 253, 0.85);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 12px 28px -10px rgba(37, 99, 235, 0.14),
-    0 4px 10px -2px rgba(15, 23, 42, 0.05);
-}
-
-.skeuo-dark-console {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    -9px -9px 22px rgba(255, 255, 255, 0.92),
+    12px 12px 26px rgba(163, 177, 198, 0.65),
+    0 14px 28px -10px rgba(37, 99, 235, 0.16);
 }
 
 .skeuo-well,
-.skeuo-input {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+.skeuo-input,
+.skeuo-dark-well {
+  background: rgba(230, 236, 245, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 4px 4px 9px rgba(163, 177, 198, 0.62),
+    inset -4px -4px 9px rgba(255, 255, 255, 0.85);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .skeuo-input:focus-within,
 .skeuo-input:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow:
+    inset 4px 4px 9px rgba(163, 177, 198, 0.55),
+    inset -4px -4px 9px rgba(255, 255, 255, 0.85),
+    0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
-.skeuo-dark-well {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-}
-
-/* Semantic Action Buttons */
+/* Tactile Neumorphic Action Buttons */
 .skeuo-btn-primary {
-  background: #2563eb;
+  background: linear-gradient(145deg, #3b82f6, #2563eb);
   color: #ffffff;
-  transition: background-color 0.15s ease;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.65),
+    4px 4px 10px rgba(37, 99, 235, 0.35);
+  transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.12s ease;
 }
 
 .skeuo-btn-primary:hover:not(:disabled) {
-  background: #1d4ed8;
+  filter: brightness(1.06);
+}
+
+.skeuo-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .skeuo-btn-yes {
-  background: #dcfce7;
+  background: linear-gradient(145deg, #dcfce7, #bbf7d0);
   color: #15803d;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  border: 1px solid rgba(22, 163, 74, 0.2);
+  box-shadow:
+    -3px -3px 7px rgba(255, 255, 255, 0.8),
+    3px 3px 8px rgba(22, 163, 74, 0.18);
+  transition: transform 0.12s ease, filter 0.15s ease;
 }
 
 .skeuo-btn-yes:hover:not(:disabled) {
-  background: #bbf7d0;
+  filter: brightness(0.97);
+}
+
+.skeuo-btn-yes:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .skeuo-btn-no {
-  background: #fee2e2;
+  background: linear-gradient(145deg, #fee2e2, #fecaca);
   color: #dc2626;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  box-shadow:
+    -3px -3px 7px rgba(255, 255, 255, 0.8),
+    3px 3px 8px rgba(220, 38, 38, 0.16);
+  transition: transform 0.12s ease, filter 0.15s ease;
 }
 
 .skeuo-btn-no:hover:not(:disabled) {
-  background: #fecaca;
+  filter: brightness(0.97);
 }
 
-.skeuo-btn-neutral {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  color: #334155;
-  transition: background-color 0.15s ease;
+.skeuo-btn-no:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
-.skeuo-btn-neutral:hover:not(:disabled) {
-  background: #f1f5f9;
-}
-
+.skeuo-btn-neutral,
 .skeuo-gold-pill {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: rgba(241, 245, 249, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  color: #334155;
+  box-shadow:
+    -3px -3px 7px rgba(255, 255, 255, 0.85),
+    3px 3px 7px rgba(163, 177, 198, 0.5);
+  transition: transform 0.12s ease, background-color 0.15s ease;
 }
 
-/* Pure Black Dark Mode Overrides */
+.skeuo-btn-neutral:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow:
+    inset 3px 3px 6px rgba(163, 177, 198, 0.6),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.85);
+}
+
+.skeuo-select {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 0.875rem;
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.88),
+    4px 4px 10px rgba(163, 177, 198, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.skeuo-select:focus {
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.88),
+    4px 4px 10px rgba(163, 177, 198, 0.55),
+    0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+
+.skeuo-select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+/* Pure Black Dark Mode Glass + Neumorphic Overrides */
 html.dark .skeuo-card,
 html.dark .skeuo-dark-console {
-  background: #09090b;
-  border-color: #27272a;
-  box-shadow: none;
+  background: rgba(12, 12, 15, 0.78);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    -5px -5px 14px rgba(255, 255, 255, 0.03),
+    8px 8px 22px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 html.dark .skeuo-card-hover:hover {
-  border-color: #3f3f46;
+  border-color: rgba(255, 255, 255, 0.24);
+  box-shadow:
+    -6px -6px 18px rgba(255, 255, 255, 0.05),
+    10px 10px 26px rgba(0, 0, 0, 0.98),
+    0 16px 32px -12px rgba(37, 99, 235, 0.25);
 }
 
 html.dark .skeuo-well,
 html.dark .skeuo-input,
 html.dark .skeuo-dark-well {
-  background: #000000;
-  border-color: #27272a;
+  background: rgba(5, 5, 7, 0.85);
+  border-color: rgba(255, 255, 255, 0.1);
   color: #ffffff;
+  box-shadow:
+    inset 4px 4px 10px rgba(0, 0, 0, 0.95),
+    inset -3px -3px 8px rgba(255, 255, 255, 0.04);
 }
 
 html.dark .skeuo-btn-yes {
-  background: #052e16;
+  background: linear-gradient(145deg, #064e3b, #052e16);
+  border-color: rgba(74, 222, 128, 0.25);
   color: #4ade80;
-}
-
-html.dark .skeuo-btn-yes:hover:not(:disabled) {
-  background: #064e3b;
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.03),
+    4px 4px 10px rgba(0, 0, 0, 0.9);
 }
 
 html.dark .skeuo-btn-no {
-  background: #450a0a;
+  background: linear-gradient(145deg, #7f1d1d, #450a0a);
+  border-color: rgba(248, 113, 113, 0.25);
   color: #f87171;
-}
-
-html.dark .skeuo-btn-no:hover:not(:disabled) {
-  background: #7f1d1d;
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.03),
+    4px 4px 10px rgba(0, 0, 0, 0.9);
 }
 
 html.dark .skeuo-btn-neutral,
-html.dark .skeuo-gold-pill {
-  background: #18181b;
-  border-color: #27272a;
+html.dark .skeuo-gold-pill,
+html.dark .skeuo-select {
+  background: rgba(16, 16, 20, 0.88);
+  border-color: rgba(255, 255, 255, 0.13);
   color: #f4f4f5;
+  box-shadow:
+    -3px -3px 8px rgba(255, 255, 255, 0.04),
+    4px 4px 10px rgba(0, 0, 0, 0.95);
+}
+
+html.dark .skeuo-select option {
+  background-color: #09090b;
+  color: #ffffff;
 }
 
 html.dark .skeuo-card .text-slate-900,
